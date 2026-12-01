@@ -1,7 +1,4 @@
 pub trait ChannelManager {
-    /// Sets the maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
-    fn set_channel_capacity(&mut self, channel_capacity: usize);
-
     /// Returns the maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
     fn get_channel_capacity(&self) -> usize;
 

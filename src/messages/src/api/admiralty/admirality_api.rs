@@ -150,7 +150,7 @@ where
             Err(TryRecvError::Disconnected) => {
                 panic!("Channel from cartographer is disconnected. This should never happen.");
             }
-            Err(TryRecvError::Empty) => match self.cartographer_channel.rx.recv_timeout(Duration::from_secs(1)) {
+            Err(TryRecvError::Empty) => match self.cartographer_channel.rx.recv_timeout(Duration::from_secs(10)) {
                 Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(RecvTimeoutError::Timeout) => {
                     println!(

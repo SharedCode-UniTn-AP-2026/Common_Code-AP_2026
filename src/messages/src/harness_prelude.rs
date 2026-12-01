@@ -1,6 +1,7 @@
 pub use crate::api::{
     admiralty::{AdmiraltyChannelManager, AdmiraltyMessageManager},
     cartographer::{CartographerChannelManager, CartographerMessageManager},
+    generate_all_channel_managers,
     ship::{ShipChannelManager, ShipMessageManager},
 };
 pub use crate::channels::{

@@ -86,30 +86,48 @@ impl<T: Map + Clone + PartialEq + Eq> ChannelGeneration<T> for ChannelGenerator<
 }
 
 impl<T: Map + Clone + PartialEq + Eq> ChannelGenerationInterface<T> for ChannelGenerator<T> {
-    fn generate_channels<U: Iterator<Item = ShipId>>(ship_ids: U, channel_capacity: usize) -> ChannelGenerator<T> {
+    fn generate_channels<U: Iterator<Item = ShipId>>(
+        ship_ids: U,
+        channel_capacity: usize,
+        channel_deadline: u64,
+    ) -> ChannelGenerator<T> {
         let (ship_endpoints, admirality_enpoints_ship) = Self::generate_ship_channels(ship_ids, channel_capacity);
         let (cartographer_endpoint, admirality_enpoint_cartographer) =
             Self::generate_cartographer_channels(channel_capacity);
 
         ChannelGenerator {
-            admiralty_endpoints: AdmiraltyEndpoints {
+            admiralty_endpoints: Some(AdmiraltyEndpoints {
                 ships: admirality_enpoints_ship,
                 cartographer: admirality_enpoint_cartographer,
-            },
+            }),
             ships_endpoints: ship_endpoints,
-            cartographer_endpoint,
+            cartographer_endpoint: Some(cartographer_endpoint),
+            channel_capacity,
+            channel_deadline,
         }
     }
 
-    fn get_admiralty_endpoints(self) -> AdmiraltyEndpoints<T> {
-        self.admiralty_endpoints
+    fn get_admiralty_endpoints(&mut self) -> AdmiraltyEndpoints<T> {
+        match self.admiralty_endpoints.take() {
+            Some(endpoints) => endpoints,
+            None => panic!("Admiralty endpoints have already been assigned"),
+        }
     }
 
-    fn get_ship_endpoint(mut self, shipid: ShipId) -> ShipToAdmiraltyChannel<T> {
-        self.ships_endpoints.remove(&shipid).unwrap()
+    fn get_ship_endpoint(&mut self, shipid: ShipId) -> ShipToAdmiraltyChannel<T> {
+        match self.ships_endpoints.remove(&shipid) {
+            Some(channel) => channel,
+            None => panic!(
+                "ShipId {:?} does not exist in the generated channels. Probably it has already been assigned",
+                shipid
+            ),
+        }
     }
 
-    fn get_cartographer_endpoint(self) -> CartographerToAdmiraltyChannel {
-        self.cartographer_endpoint
+    fn get_cartographer_endpoint(&mut self) -> CartographerToAdmiraltyChannel {
+        match self.cartographer_endpoint.take() {
+            Some(channel) => channel,
+            None => panic!("Cartographer endpoint has already been assigned"),
+        }
     }
 }

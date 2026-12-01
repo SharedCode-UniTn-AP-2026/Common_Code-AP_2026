@@ -9,9 +9,6 @@ pub struct CartographerChannelManager {
     /// A channel that allows the Admiralty to communicate with the Cartographer.
     pub(super) admiralty_channel: CartographerToAdmiraltyChannel,
 
-    /// Maximum time (_milliseconds_) allowed for a ship to respond to a message from the Admiralty.
-    pub(super) response_deadline: u64,
-
     /// Maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
     pub(super) channel_capacity: usize,
 }

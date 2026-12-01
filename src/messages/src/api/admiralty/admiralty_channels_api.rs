@@ -9,18 +9,14 @@ use crate::channels::channel_management::ChannelManager;
 
 impl<T: Map + Clone + PartialEq + Eq> AdmiraltyChannelManager<T> {
     /// Creates a new instance of AdmiraltyChannelManager.
-    pub fn new<U: Iterator<Item = ShipId>>(
-        response_deadline: u64,
-        channel_capacity: usize,
-        channel_generator: ChannelGenerator<T>,
-    ) -> Self {
+    pub fn new(channel_generator: &mut ChannelGenerator<T>) -> Self {
         let admiralty_enpoints = channel_generator.get_admiralty_endpoints();
 
         AdmiraltyChannelManager {
             ship_channels: admiralty_enpoints.ships,
             cartographer_channel: admiralty_enpoints.cartographer,
-            response_deadline,
-            channel_capacity,
+            response_deadline: channel_generator.channel_deadline.clone(),
+            channel_capacity: channel_generator.channel_capacity.clone(),
         }
     }
 
@@ -37,10 +33,6 @@ impl<T: Map + Clone + PartialEq + Eq> ChannelManager for AdmiraltyChannelManager
 
     fn get_response_deadline(&self) -> u64 {
         self.response_deadline
-    }
-
-    fn set_channel_capacity(&mut self, channel_capacity: usize) {
-        self.channel_capacity = channel_capacity;
     }
 
     fn get_channel_capacity(&self) -> usize {

@@ -12,9 +12,11 @@ pub struct AdmiraltyEndpoints<T: Map + Clone + PartialEq + Eq> {
 }
 
 pub struct ChannelGenerator<T: Map + Clone + PartialEq + Eq> {
-    pub(super) admiralty_endpoints: AdmiraltyEndpoints<T>,
+    pub(super) admiralty_endpoints: Option<AdmiraltyEndpoints<T>>,
     pub(super) ships_endpoints: BTreeMap<ShipId, ShipToAdmiraltyChannel<T>>,
-    pub(super) cartographer_endpoint: CartographerToAdmiraltyChannel,
+    pub(super) cartographer_endpoint: Option<CartographerToAdmiraltyChannel>,
+    pub(crate) channel_capacity: usize,
+    pub(crate) channel_deadline: u64,
 }
 
 pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Eq> {
@@ -58,8 +60,12 @@ pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Eq> {
     ) -> (CartographerToAdmiraltyChannel, AdmiraltyToCartographerChannel);
 }
 pub trait ChannelGenerationInterface<T: Map + Clone + PartialEq + Eq> {
-    fn generate_channels<U: Iterator<Item = ShipId>>(ship_ids: U, channel_capacity: usize) -> ChannelGenerator<T>;
-    fn get_admiralty_endpoints(self) -> AdmiraltyEndpoints<T>;
-    fn get_ship_endpoint(self, shipid: ShipId) -> ShipToAdmiraltyChannel<T>;
-    fn get_cartographer_endpoint(self) -> CartographerToAdmiraltyChannel;
+    fn generate_channels<U: Iterator<Item = ShipId>>(
+        ship_ids: U,
+        channel_capacity: usize,
+        channel_deadline: u64,
+    ) -> ChannelGenerator<T>;
+    fn get_admiralty_endpoints(&mut self) -> AdmiraltyEndpoints<T>;
+    fn get_ship_endpoint(&mut self, shipid: ShipId) -> ShipToAdmiraltyChannel<T>;
+    fn get_cartographer_endpoint(&mut self) -> CartographerToAdmiraltyChannel;
 }
