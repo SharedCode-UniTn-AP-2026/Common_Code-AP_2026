@@ -6,15 +6,15 @@ version = 4
 name = "ap-2026-common-code"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-clues",
+ "ap-2026-common-code-clues 0.1.0",
  "ap-2026-common-code-conformance",
- "ap-2026-common-code-geometry",
+ "ap-2026-common-code-geometry 0.1.0",
  "ap-2026-common-code-islandtrait",
  "ap-2026-common-code-logging",
- "ap-2026-common-code-messages",
- "ap-2026-common-code-shared",
+ "ap-2026-common-code-messages 0.1.0",
+ "ap-2026-common-code-shared 0.1.0",
  "ap-2026-common-code-shiptrait",
- "ap-2026-common-code-views",
+ "ap-2026-common-code-views 0.1.0",
  "ap-2026-common-code-wind",
 ]
 
@@ -22,19 +22,61 @@ dependencies = [
 name = "ap-2026-common-code-clues"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-geometry",
+ "ap-2026-common-code-geometry 0.1.0",
+]
+
+[[package]]
+name = "ap-2026-common-code-clues"
+version = "0.1.0"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib#38101d575f55104947f7d9866fbc4fe5afe9725c"
+dependencies = [
+ "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
+]
+
+[[package]]
+name = "ap-2026-common-code-clues"
+version = "0.1.0"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests#58da1fc54cf1e29f30dbe6e40bac37c62bfc6de0"
+dependencies = [
+ "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests)",
 ]
 
 [[package]]
 name = "ap-2026-common-code-conformance"
 version = "0.1.0"
+dependencies = [
+ "ap-2026-common-code-geometry 0.1.0",
+ "ap-2026-common-code-messages 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
+ "ap-2026-common-code-shared 0.1.0",
+ "ap-2026-common-code-views 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests)",
+ "rand",
+ "thiserror",
+]
 
 [[package]]
 name = "ap-2026-common-code-geometry"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-shared",
+ "ap-2026-common-code-shared 0.1.0",
  "proptest",
+ "thiserror",
+]
+
+[[package]]
+name = "ap-2026-common-code-geometry"
+version = "0.1.0"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib#38101d575f55104947f7d9866fbc4fe5afe9725c"
+dependencies = [
+ "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
+ "thiserror",
+]
+
+[[package]]
+name = "ap-2026-common-code-geometry"
+version = "0.1.0"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests#58da1fc54cf1e29f30dbe6e40bac37c62bfc6de0"
+dependencies = [
+ "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests)",
  "thiserror",
 ]
 
@@ -42,8 +84,8 @@ dependencies = [
 name = "ap-2026-common-code-islandtrait"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-clues",
- "ap-2026-common-code-shared",
+ "ap-2026-common-code-clues 0.1.0",
+ "ap-2026-common-code-shared 0.1.0",
 ]
 
 [[package]]
@@ -55,8 +97,29 @@ name = "ap-2026-common-code-messages"
 version = "0.1.0"
 
 [[package]]
+name = "ap-2026-common-code-messages"
+version = "0.1.0"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib#38101d575f55104947f7d9866fbc4fe5afe9725c"
+dependencies = [
+ "ap-2026-common-code-clues 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
+ "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
+ "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
+ "crossbeam-channel",
+]
+
+[[package]]
 name = "ap-2026-common-code-shared"
 version = "0.1.0"
+
+[[package]]
+name = "ap-2026-common-code-shared"
+version = "0.1.0"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib#38101d575f55104947f7d9866fbc4fe5afe9725c"
+
+[[package]]
+name = "ap-2026-common-code-shared"
+version = "0.1.0"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests#58da1fc54cf1e29f30dbe6e40bac37c62bfc6de0"
 
 [[package]]
 name = "ap-2026-common-code-shiptrait"
@@ -67,11 +130,21 @@ name = "ap-2026-common-code-views"
 version = "0.1.0"
 
 [[package]]
+name = "ap-2026-common-code-views"
+version = "0.1.0"
+source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests#58da1fc54cf1e29f30dbe6e40bac37c62bfc6de0"
+dependencies = [
+ "ap-2026-common-code-clues 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests)",
+ "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests)",
+ "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=views-feat-implementation-tests)",
+]
+
+[[package]]
 name = "ap-2026-common-code-wind"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-geometry",
- "ap-2026-common-code-shared",
+ "ap-2026-common-code-geometry 0.1.0",
+ "ap-2026-common-code-shared 0.1.0",
  "rand",
 ]
 
@@ -173,6 +246,21 @@ checksum = "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566"
 dependencies = [
  "libc",
 ]
+
+[[package]]
+name = "crossbeam-channel"
+version = "0.5.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "98b0cc327b5bc766e7fda9c9260cc0fa81b43a8e240440422dff70788e3f9ef1"
+dependencies = [
+ "crossbeam-utils",
+]
+
+[[package]]
+name = "crossbeam-utils"
+version = "0.8.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
 name = "equivalent"
@@ -324,9 +412,9 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rand"
-version = "0.10.3"
+version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af"
+checksum = "8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11"
 dependencies = [
  "chacha20",
  "getrandom",

@@ -7,3 +7,19 @@ edition = "2024"
 path = "src/lib.rs"
 
 [dependencies]
+shared.workspace = true
+geometry = { package = "ap-2026-common-code-geometry", path = "../geometry" }
+thiserror = "2.0.21"
+rand = "0.10.4"
+# UPDATE ONCE MERGED
+views = {
+  git = "https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git",
+  package = "ap-2026-common-code-views",
+  branch = "views-feat-implementation-tests"
+}
+# UPDATE ONCE MERGED
+messages = {
+  git = "https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git",
+  package = "ap-2026-common-code-messages",
+  branch = "messages-channel-lib"
+}
