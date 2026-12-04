@@ -98,11 +98,48 @@ mod common_tests {
 
             // weakens the clues multiple times
             for times in [0, 1, 2, 3, 5] {
-                let Ok(weaker) = clue.weaken(map.radius(), times) else {
-                    assert!(matches!(clue, Clue::Nearer { .. }), "{clue:?}, times {times}");
-                    continue;
+                let weaker = match clue.weaken(map.radius(), times) {
+                    Ok(weaker) => weaker,
+
+                    Err(WeakenError::TimesTooLow) => {
+                        assert!(
+                            matches!(&clue, Clue::Nearer { .. }),
+                            "{clue:?}, times {times}: unexpected TimesTooLow"
+                        );
+                        assert!(times < 2, "{clue:?}, times {times}: TimesTooLow with sufficient times");
+                        continue;
+                    }
+
+                    Err(WeakenError::OutsideMap) => {
+                        assert!(
+                            matches!(&clue, Clue::Nearer { .. }),
+                            "{clue:?}, times {times}: unexpected OutsideMap"
+                        );
+                        assert!(times >= 2);
+                        continue;
+                    }
+                    Err(WeakenError::SameCoordinates) => {
+                        assert!(
+                            matches!(&clue, Clue::Nearer { a, b } if a == b),
+                            "{clue:?}, times {times}: unexpected SameCoordinates"
+                        );
+
+                        assert!(
+                            times >= 2,
+                            "{clue:?}, times {times}: SameCoordinates with insufficient times"
+                        );
+
+                        continue;
+                    }
+                    Err(error) => {
+                        panic!("{clue:?}, times {times}: unexpected error {error}");
+                    }
                 };
+
+                // Calculate which cells satisfy the weakened clue.
                 let weaker_cells = true_cells(&map, weaker);
+
+                // Check that no cells accepted by the original clue were lost.
                 let lost: Vec<_> = original.difference(&weaker_cells).collect();
 
                 assert!(
@@ -512,15 +549,12 @@ mod weaken_tests {
         assert_eq!(clue.weaken(map.radius(), 10), Ok(Clue::Nearer { a, b: cell(100, 0) }));
 
         // times = 11 -> b' = (110, 0): one step past the edge
-        assert_eq!(
-            clue.weaken(map.radius(), 11),
-            Err("Nearer: new cell is outside the map, reduce times param".into())
-        );
+        assert_eq!(clue.weaken(map.radius(), 11), Err(WeakenError::OutsideMap));
 
         // huge times must be an error too, not an overflow or a wrap
         assert_eq!(
             clue.weaken(map.radius(), u32::MAX),
-            Err("Nearer: coordinates overflow, reduce times param".into())
+            Err(WeakenError::CoordinateOverflow)
         );
     }
 
@@ -536,45 +570,50 @@ mod weaken_tests {
         assert_eq!(clue.weaken(map.radius(), 65), Ok(Clue::Nearer { a, b: cell(100, -55) }));
 
         // t = 66 -> (102, -56): outside
-        assert_eq!(
-            clue.weaken(map.radius(), 66),
-            Err("Nearer: new cell is outside the map, reduce times param".into())
-        );
+        assert_eq!(clue.weaken(map.radius(), 66), Err(WeakenError::OutsideMap));
     }
 
     #[test]
-    fn nearer_same_a_and_b_is_not_weakened() {
-        let map = create_empty_map(100);
-        let clue = Clue::Nearer {
-            a: cell(2, 3),
-            b: cell(2, 3),
-        };
-
-        // no direction to scale along, so the clue comes back unchanged
-        assert_eq!(clue.weaken(map.radius(), 5), Ok(clue));
-        assert_eq!(clue.weaken(map.radius(), u32::MAX), Ok(clue));
-    }
-
-    #[test]
-    fn nearer_with_small_times_is_not_weakened() {
+    fn nearer_with_small_times_returns_times_too_low() {
         let map = create_empty_map(100);
         let clue = Clue::Nearer {
             a: cell(0, 0),
             b: cell(4, 0),
         };
 
-        // times = 0 and 1 leave b where it is
-        assert_eq!(clue.weaken(map.radius(), 0), Ok(clue));
-        assert_eq!(clue.weaken(map.radius(), 1), Ok(clue));
+        assert_eq!(clue.weaken(map.radius(), 0), Err(WeakenError::TimesTooLow));
 
-        // times = 2 is the first value that actually moves b: (8, 0)
+        assert_eq!(clue.weaken(map.radius(), 1), Err(WeakenError::TimesTooLow));
+
         assert_eq!(
             clue.weaken(map.radius(), 2),
             Ok(Clue::Nearer {
                 a: cell(0, 0),
-                b: cell(8, 0)
+                b: cell(8, 0),
             })
         );
+    }
+
+    #[test]
+    fn nearer_same_a_and_b_returns_error() {
+        let map = create_empty_map(100);
+
+        let clue = Clue::Nearer {
+            a: cell(2, 3),
+            b: cell(2, 3),
+        };
+
+        // times < 2 must return TimesTooLow,
+        // even when a and b have identical coordinates.
+        assert_eq!(clue.weaken(map.radius(), 0), Err(WeakenError::TimesTooLow));
+
+        assert_eq!(clue.weaken(map.radius(), 1), Err(WeakenError::TimesTooLow));
+
+        // Identical coordinates must return SameCoordinates
+        // when the time parameter is sufficient.
+        assert_eq!(clue.weaken(map.radius(), 5), Err(WeakenError::SameCoordinates));
+
+        assert_eq!(clue.weaken(map.radius(), u32::MAX), Err(WeakenError::SameCoordinates));
     }
 
     #[test]

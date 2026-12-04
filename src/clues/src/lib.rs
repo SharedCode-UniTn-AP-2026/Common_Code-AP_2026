@@ -135,6 +135,44 @@ fn is_within_radius(cell: Cell, radius: u32) -> bool {
     q.unsigned_abs() <= radius && r.unsigned_abs() <= radius && origin.distance(cell) <= radius
 }
 
+/// Errors that can occur when weakening a clue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum WeakenError {
+    /// The new Nearer cell coordinates cannot be represented by `i32`.
+    CoordinateOverflow,
+
+    /// The new Nearer cell is outside the map.
+    OutsideMap,
+
+    ///The times parameter is less than 2.
+    TimesTooLow,
+
+    ///Nearer clue cells have identical coordinates.
+    SameCoordinates,
+}
+
+impl std::fmt::Display for WeakenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            WeakenError::CoordinateOverflow => {
+                write!(f, "Nearer coordinates exceed the i32 range")
+            }
+            WeakenError::OutsideMap => {
+                write!(f, "Nearer cell is outside the map")
+            }
+            WeakenError::TimesTooLow => {
+                write!(f, "Times parameter is less than 2")
+            }
+            WeakenError::SameCoordinates => {
+                write!(f, "Nearer clue cells have identical coordinates")
+            }
+        }
+    }
+}
+
+impl std::error::Error for WeakenError {}
+
 impl Clue {
     /// Return whether this clue is consistent with the treasure being in `cell`.
     ///
@@ -168,72 +206,89 @@ impl Clue {
         }
     }
 
-    /// Weaken this clue by the specified number of times, making it less restrictive.
-    /// Mainly designed for the Islands, but it may be used by any component with access to
-    /// `map_radius`.
+    /// Applies a weakening transformation to this clue.
     ///
-    /// The weakening operation depends on the clue type:
+    /// Mainly designed for Islands, but may be used by any component with
+    /// access to `map_radius`.
+    ///
+    /// The operation depends on the clue type:
     /// - [`Clue::Within`]: increases the radius by `times`, saturating at `u32::MAX`.
     /// - [`Clue::Beyond`]: decreases the radius by `times`, saturating at `0`.
-    /// - [`Clue::HalfPlane`]: relaxes the coordinate bound by `times`.
-    /// - [`Clue::Nearer`]: moves `b` farther from `a` along the direction from `a` to `b`,
-    ///   multiplying their coordinate difference by `times`.
+    /// - [`Clue::HalfPlane`]: relaxes the coordinate bound by `times`, saturating
+    ///   at the corresponding `i32` limit.
+    /// - [`Clue::Nearer`]: moves `b` farther from `a` along the direction from `a`
+    ///   to `b`, using `times` as a multiplication factor for their
+    ///   coordinate difference.
     ///
-    /// For [`Clue::Nearer`], if `times` is less than `2` or `a == b`, the original
-    /// clue is returned unchanged.
+    /// This method performs the transformation without evaluating whether
+    /// the resulting clue is useful or has any matching cells. Only `Nearer`
+    /// checks whether its newly generated cell is representable and within
+    /// the map, since it creates an actual map coordinate. The other variants
+    /// modify their bounds and intentionally saturate instead of validating
+    /// their usefulness against the map.
+    ///
+    /// A successful result does not necessarily mean that the clue became
+    /// strictly weaker: the original clue may be returned unchanged or
+    /// a bound may already have reached its saturation limit.
     ///
     /// # Errors
     ///
-    /// Returns an error if weakening a [`Clue::Nearer`] produces a new cell whose
-    /// coordinates overflow `i32` or which is outside `map`.
-    /// The string inside the error does not matter, as the solution is always the same - reduce the
-    /// `times` param. Meaning that an island should not match on the strings, instead it should
-    /// match on result and reduces the `times` parameter in the `Err` arm.
-    pub fn weaken(self, map_radius: u32, times: u32) -> Result<Clue, String> {
+    /// Returns `WeakenError::CoordinateOverflow` if weakening `Nearer`
+    /// produces coordinates outside the `i32` range.
+    ///
+    /// Returns `WeakenError::OutsideMap` if the new `Nearer` cell is
+    /// outside the map.
+    ///
+    /// Returns `WeakenError::TimesTooLow` if the `times` parameter is less than 2.
+    ///
+    /// Returns `WeakenError::SameCoordinates` if the `times` clue a is equal to b.
+    pub fn weaken(self, map_radius: u32, times: u32) -> Result<Clue, WeakenError> {
         match self {
             Clue::Within { centre, radius } => Ok(Clue::Within {
                 centre,
-                radius: radius.saturating_add(times), // sets the radius to u32::MAX if overflowed
+                radius: radius.saturating_add(times),
             }),
+
             Clue::Beyond { centre, radius } => Ok(Clue::Beyond {
                 centre,
-                radius: radius.saturating_sub(times), // sets the radius to u32::MIN = 0 if underflowed
+                radius: radius.saturating_sub(times),
             }),
+
             Clue::HalfPlane { axis, bound } => Ok(Clue::HalfPlane {
                 axis,
                 bound: bound.relax(times),
             }),
+
             Clue::Nearer { a, b } => {
-                // if times is 0 or 1 -> return self, nothing to weaken
+                // The time parameter must be at least 2.
                 if times < 2 {
-                    return Ok(self);
+                    return Err(WeakenError::TimesTooLow);
                 }
 
-                // if a == b the clue cannot be weakened -> return self
+                // Identical coordinates cannot be scaled in any direction.
                 if a == b {
-                    return Ok(self);
+                    return Err(WeakenError::SameCoordinates);
                 }
 
-                // upcast to i64 for safer arithmetics here
-                // since u32 reaches values a lot bigger than i32 does
-                // no panics here is deliberate, since an island may try to weaken a clue more than
-                // once and accidently go outside the map
-                let k = i64::from(times);
-                let dir_q = i64::from(b.q) - i64::from(a.q);
-                let dir_r = i64::from(b.r) - i64::from(a.r);
+                // Use i128 to safely handle multiplication and addition.
+                let k = i128::from(times);
 
-                let new_q = i64::from(a.q) + k * dir_q;
-                let new_r = i64::from(a.r) + k * dir_r;
+                let dir_q = i128::from(b.q) - i128::from(a.q);
+                let dir_r = i128::from(b.r) - i128::from(a.r);
 
-                // check if the coords can be converted back to i32
-                let (Ok(q), Ok(r)) = (i32::try_from(new_q), i32::try_from(new_r)) else {
-                    return Err("Nearer: coordinates overflow, reduce times param".into());
-                };
+                let new_q = i128::from(a.q) + k * dir_q;
+                let new_r = i128::from(a.r) + k * dir_r;
+
+                // Convert back to i32, returning an error if coordinates overflow.
+                let q = i32::try_from(new_q).map_err(|_| WeakenError::CoordinateOverflow)?;
+
+                let r = i32::try_from(new_r).map_err(|_| WeakenError::CoordinateOverflow)?;
 
                 let new_b = Cell { q, r };
 
+                // The new cell must be within the map.
                 if !is_within_radius(new_b, map_radius) {
-                    return Err("Nearer: new cell is outside the map, reduce times param".into());
+                    return Err(WeakenError::OutsideMap);
                 }
 
                 Ok(Clue::Nearer { a, b: new_b })
