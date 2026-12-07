@@ -25,7 +25,7 @@ pub trait Chart: Sized {
     fn validate(&self, ship: ShipId, action: &Action) -> Result<Self::ValidatedAction, Rejection>;
 
     /// Apply an already validated action. Cannot fail.
-    fn apply(&mut self, action: Self::ValidatedAction) -> Vec<Report>;
+    fn apply(&mut self, action: Self::ValidatedAction);
 
     /// End of round: the round number advances and the Islands take their turn.
     fn advance_round(&mut self) -> Vec<Report>;
@@ -53,4 +53,7 @@ pub trait Chart: Sized {
 
     /// Tells wether [`ShipId`] has been sunken
     fn is_sunken(&self, ship_id: ShipId) -> bool;
+
+    /// [`ShipId`] learns new [`Clues`] when messages are exchanged
+    fn learn(&mut self, to: ShipId, clues: &[Clue]);
 }
