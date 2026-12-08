@@ -68,7 +68,7 @@ impl EntityId for IslandId {
 ///
 /// # Thread Safety
 ///
-/// Implementations must be [`Send`], so that trait objects (such as [`ShipPosition`](crate::ShipPosition))
+/// Implementations must be [`Send`], so that trait objects (such as [`ShipInfo`](crate::ShipInfo))
 /// can be moved safely between threads.
 pub trait KeyedSource: Debug + Send {
     /// Entity identifier type used as the lookup key.
