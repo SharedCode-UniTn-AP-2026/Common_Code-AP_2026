@@ -234,23 +234,117 @@ fn spectator_view_compares_every_field() {
 
 #[test]
 fn spectator_view_compares_events_and_event_order() {
-    let base = spectator(empty_positions(), empty_views(), vec![
-        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 }),
-        report(ShipId(1), Event::Sunk { ship: ShipId(1), by: Some(ShipId(0))})]);
-    let same = spectator(empty_positions(), empty_views(), vec![
-        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 }),
-        report(ShipId(1), Event::Sunk { ship: ShipId(1), by: Some(ShipId(0))})]);
-    let diff_order = spectator(empty_positions(), empty_views(), vec![
-        report(ShipId(1), Event::Sunk { ship: ShipId(1), by: Some(ShipId(0))}),
-        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 })]);
-    let diff_event = spectator(empty_positions(), empty_views(), vec![
-        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 }),
-        report(ShipId(1), Event::Fired { by: ShipId(0), target: ShipId(1) })]);
-    let diff_event_content = spectator(empty_positions(), empty_views(), vec![
-        report(ShipId(0), Event::Hit { target: ShipId(2), hull_left: 0 }),
-        report(ShipId(1), Event::Sunk { ship: ShipId(2), by: Some(ShipId(0))})]);
-    let diff_event_count= spectator(empty_positions(), empty_views(), vec![
-        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 })]);
+    let base = spectator(
+        empty_positions(),
+        empty_views(),
+        vec![
+            report(
+                ShipId(0),
+                Event::Hit {
+                    target: ShipId(1),
+                    hull_left: 0,
+                },
+            ),
+            report(
+                ShipId(1),
+                Event::Sunk {
+                    ship: ShipId(1),
+                    by: Some(ShipId(0)),
+                },
+            ),
+        ],
+    );
+    let same = spectator(
+        empty_positions(),
+        empty_views(),
+        vec![
+            report(
+                ShipId(0),
+                Event::Hit {
+                    target: ShipId(1),
+                    hull_left: 0,
+                },
+            ),
+            report(
+                ShipId(1),
+                Event::Sunk {
+                    ship: ShipId(1),
+                    by: Some(ShipId(0)),
+                },
+            ),
+        ],
+    );
+    let diff_order = spectator(
+        empty_positions(),
+        empty_views(),
+        vec![
+            report(
+                ShipId(1),
+                Event::Sunk {
+                    ship: ShipId(1),
+                    by: Some(ShipId(0)),
+                },
+            ),
+            report(
+                ShipId(0),
+                Event::Hit {
+                    target: ShipId(1),
+                    hull_left: 0,
+                },
+            ),
+        ],
+    );
+    let diff_event = spectator(
+        empty_positions(),
+        empty_views(),
+        vec![
+            report(
+                ShipId(0),
+                Event::Hit {
+                    target: ShipId(1),
+                    hull_left: 0,
+                },
+            ),
+            report(
+                ShipId(1),
+                Event::Fired {
+                    by: ShipId(0),
+                    target: ShipId(1),
+                },
+            ),
+        ],
+    );
+    let diff_event_content = spectator(
+        empty_positions(),
+        empty_views(),
+        vec![
+            report(
+                ShipId(0),
+                Event::Hit {
+                    target: ShipId(2),
+                    hull_left: 0,
+                },
+            ),
+            report(
+                ShipId(1),
+                Event::Sunk {
+                    ship: ShipId(2),
+                    by: Some(ShipId(0)),
+                },
+            ),
+        ],
+    );
+    let diff_event_count = spectator(
+        empty_positions(),
+        empty_views(),
+        vec![report(
+            ShipId(0),
+            Event::Hit {
+                target: ShipId(1),
+                hull_left: 0,
+            },
+        )],
+    );
     let diff_no_event = spectator(empty_positions(), empty_views(), vec![]);
 
     assert_eq!(base, same);
