@@ -1,8 +1,8 @@
-//! Integration tests for [`EntityId`] and [`ShipPosition`].
+//! Integration tests for [`EntityId`] and [`ShipInfo`].
 mod common;
 
 use crate::common::assert_copy;
-use ap_2026_common_code_views::{EntityId, ShipPosition};
+use ap_2026_common_code_views::{EntityId};
 use shared::{IslandId, ShipId};
 
 #[test]

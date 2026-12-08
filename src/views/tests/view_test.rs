@@ -5,7 +5,7 @@
 mod common;
 
 use crate::common::{ArraySource, MapSource, assert_clone, assert_debug, assert_eq_trait};
-use ap_2026_common_code_views::{Event, Report, ShipPosition, ShipStatus, ShipView, SpectatorView};
+use ap_2026_common_code_views::{Event, Report, ShipInfo, ShipStatus, ShipView, SpectatorView};
 use clues::Clue;
 use geometry::Cell;
 use shared::ShipId;
@@ -167,18 +167,18 @@ fn ship_view_compares_visible_entries_and_status() {
     };
 
     let view_a = ShipView {
-        view: Box::new(ArraySource::new([Some(Cell { q: 1, r: 0 }), Some(Cell { q: 0, r: 1 })])),
+        ship_position: Box::new(ArraySource::new([Some(Cell { q: 1, r: 0 }), Some(Cell { q: 0, r: 1 })])),
         ship_status: status.clone(),
     };
 
     // The only difference in content is the order
     let view_reordered = ShipView {
-        view: Box::new(ArraySource::new([Some(Cell { q: 0, r: 1 }), Some(Cell { q: 1, r: 0 })])),
+        ship_position: Box::new(ArraySource::new([Some(Cell { q: 0, r: 1 }), Some(Cell { q: 1, r: 0 })])),
         ship_status: status,
     };
 
     let view_sunk = ShipView {
-        view: Box::new(ArraySource::new([])),
+        ship_position: Box::new(ArraySource::new([])),
         ship_status: ShipStatus::Sunk {
             sunk_round: 4,
             full_strength_clues_at_sinking: 0,
@@ -195,7 +195,7 @@ fn spectator_view_compares_every_field() {
     let cell_a = Cell { q: 0, r: 0 };
     let cell_b = Cell { q: 1, r: 0 };
     let first_view = ShipView {
-        view: Box::new(ArraySource::new([Some(cell_b)])),
+        ship_position: Box::new(ArraySource::new([Some(cell_b)])),
         ship_status: ShipStatus::Afloat {
             position: cell_a,
             hull: 10,
@@ -205,7 +205,7 @@ fn spectator_view_compares_every_field() {
         },
     };
     let same_first_view = ShipView {
-        view: Box::new(ArraySource::new([Some(cell_b)])),
+        ship_position: Box::new(ArraySource::new([Some(cell_b)])),
         ship_status: ShipStatus::Afloat {
             position: cell_a,
             hull: 10,
@@ -215,7 +215,7 @@ fn spectator_view_compares_every_field() {
         },
     };
     let second_view = ShipView {
-        view: Box::new(ArraySource::new([])),
+        ship_position: Box::new(ArraySource::new([])),
         ship_status: ShipStatus::Sunk {
             sunk_round: 2,
             full_strength_clues_at_sinking: 0,
@@ -403,6 +403,6 @@ fn view_types_implement_documented_traits() {
     assert_eq_trait::<ShipStatus>();
 
     assert_debug::<SpectatorView>();
-    assert_debug::<Box<ShipPosition<Cell>>>();
-    assert_debug::<Box<ShipPosition<ShipView>>>();
+    assert_debug::<Box<ShipInfo<Cell>>>();
+    assert_debug::<Box<ShipInfo<ShipView>>>();
 }

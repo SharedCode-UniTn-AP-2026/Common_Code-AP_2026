@@ -1,6 +1,6 @@
 mod common;
 
-use ap_2026_common_code_views::{KeyedSource, ShipPosition, ShipView};
+use ap_2026_common_code_views::{KeyedSource, ShipInfo, ShipView};
 use common::*;
 use geometry::Cell;
 use shared::ShipId;
@@ -29,27 +29,27 @@ fn keyed_source_get_returns_all_values() {
 // We test if comparison actually compares content and not the types
 #[test]
 fn dyn_keyed_source_equality_compares_contents_not_concrete_types() {
-    let array: Box<ShipPosition<i32>> = Box::new(ArraySource::new([Some(1), Some(2)]));
-    let map: Box<ShipPosition<i32>> = Box::new(MapSource::<i32>::new([(ShipId(0), Some(1)), (ShipId(1), Some(2))]));
+    let array: Box<ShipInfo<i32>> = Box::new(ArraySource::new([Some(1), Some(2)]));
+    let map: Box<ShipInfo<i32>> = Box::new(MapSource::<i32>::new([(ShipId(0), Some(1)), (ShipId(1), Some(2))]));
 
     assert_eq!(*array, *map);
 }
 
 #[test]
 fn dyn_keyed_source_equality_is_order_sensitive() {
-    let ascending: Box<ShipPosition<i32>> = Box::new(ArraySource::new([Some(1), Some(2)]));
-    let descending: Box<ShipPosition<i32>> = Box::new(ReversedSource::new([Some(1), Some(2)]));
+    let ascending: Box<ShipInfo<i32>> = Box::new(ArraySource::new([Some(1), Some(2)]));
+    let descending: Box<ShipInfo<i32>> = Box::new(ReversedSource::new([Some(1), Some(2)]));
 
     assert_ne!(*ascending, *descending);
 }
 
 #[test]
 fn dyn_keyed_source_equality_checks_keys_values_and_length() {
-    let base: Box<ShipPosition<i32>> = Box::new(ArraySource::new([Some(1), Some(2)]));
-    let different_value: Box<ShipPosition<i32>> = Box::new(ArraySource::new([Some(1), Some(3)]));
-    let different_key: Box<ShipPosition<i32>> =
+    let base: Box<ShipInfo<i32>> = Box::new(ArraySource::new([Some(1), Some(2)]));
+    let different_value: Box<ShipInfo<i32>> = Box::new(ArraySource::new([Some(1), Some(3)]));
+    let different_key: Box<ShipInfo<i32>> =
         Box::new(MapSource::<i32>::new([(ShipId(1), Some(1)), (ShipId(2), Some(2))]));
-    let shorter: Box<ShipPosition<i32>> = Box::new(ArraySource::new([Some(1)]));
+    let shorter: Box<ShipInfo<i32>> = Box::new(ArraySource::new([Some(1)]));
 
     assert_ne!(*base, *different_value);
     assert_ne!(*base, *different_key);
@@ -58,16 +58,16 @@ fn dyn_keyed_source_equality_checks_keys_values_and_length() {
 
 #[test]
 fn dyn_keyed_source_empty_sources_are_equal() {
-    let array: Box<ShipPosition<i32>> = Box::new(ArraySource::<i32, 0>::new([]));
-    let map: Box<ShipPosition<i32>> = Box::new(MapSource::<i32>::new([]));
+    let array: Box<ShipInfo<i32>> = Box::new(ArraySource::<i32, 0>::new([]));
+    let map: Box<ShipInfo<i32>> = Box::new(MapSource::<i32>::new([]));
 
     assert_eq!(*array, *map);
 }
 
 #[test]
 fn keyed_source_trait_objects_are_send_and_debug() {
-    assert_send::<Box<ShipPosition<Cell>>>();
-    assert_send::<Box<ShipPosition<ShipView>>>();
-    assert_debug::<Box<ShipPosition<Cell>>>();
-    assert_debug::<Box<ShipPosition<ShipView>>>();
+    assert_send::<Box<ShipInfo<Cell>>>();
+    assert_send::<Box<ShipInfo<ShipView>>>();
+    assert_debug::<Box<ShipInfo<Cell>>>();
+    assert_debug::<Box<ShipInfo<ShipView>>>();
 }

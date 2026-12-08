@@ -36,30 +36,30 @@ pub enum ShipStatus {
 /// As you can see in our example, you can also use a `dyn KeyedSource` to map
 /// each [`IslandId`](shared::IslandId) to a value since it implements [`EntityId`](crate::EntityId).
 ///
-/// Used in [`SpectatorView`] to abstract over each team's concrete storage
+/// Used in [`SpectatorView`] and in [`ShipView`] to abstract over each team's concrete storage
 /// container while preserving deterministic iteration. `Send` compatibility is
 /// guaranteed by the [`Send`] supertrait of [`KeyedSource`].
-pub type ShipPosition<T> = dyn KeyedSource<Key = ShipId, Value = Option<T>>;
+pub type ShipInfo<T> = dyn KeyedSource<Key = ShipId, Value = Option<T>>;
 
 /// Post-round snapshot visible to a single ship.
 ///
 /// Includes all ships observed directly by the ship and its ally
 #[derive(Debug)]
 pub struct ShipView {
-    /// All `(ShipId, Cell)` pairs visible to the ship and its ally after the round.
-    pub view: Box<ShipPosition<Cell>>,
+    /// `Some(Cell)` for each ship visible to the ship and its ally, None if not visible.
+    pub ship_position: Box<ShipInfo<Cell>>,
     /// Updated operational state of the ship after the round.
     pub ship_status: ShipStatus,
 }
 
 /// Compares two [`ShipView`]s field by field.
 ///
-/// Two views are equal if and only if `view` and `ship_status`
+/// Two views are equal if and only if `ship_position` and `ship_status`
 /// are equal.
 /// Basically what a `#[derive(PartialEq)]` would produce.
 impl PartialEq for ShipView {
     fn eq(&self, other: &Self) -> bool {
-        self.view.as_ref() == other.view.as_ref() && self.ship_status == other.ship_status
+        self.ship_position.as_ref() == other.ship_position.as_ref() && self.ship_status == other.ship_status
     }
 }
 
@@ -76,9 +76,9 @@ impl PartialEq for ShipView {
 #[derive(Debug)]
 pub struct SpectatorView {
     /// Current grid [`Cell`] of each ship (`None` if sunk), used to render ships on the map.
-    pub ship_position: Box<ShipPosition<Cell>>,
+    pub ship_position: Box<ShipInfo<Cell>>,
     /// Per-ship [`ShipView`] snapshots, allowing the GUI to highlight each ship's visible enemies and also their state.
-    pub ship_views: Box<ShipPosition<ShipView>>,
+    pub ship_views: Box<ShipInfo<ShipView>>,
     /// Ordered sequence of round reports recording actions and events observed by ships.
     pub events: Vec<Report>,
 }
