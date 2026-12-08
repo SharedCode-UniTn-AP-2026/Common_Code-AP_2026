@@ -7,3 +7,7 @@ edition = "2024"
 path = "src/lib.rs"
 
 [dependencies]
+clues = { workspace = true }
+geometry = { workspace = true }
+shared = { workspace = true }
+islandtrait = { workspace = true }
