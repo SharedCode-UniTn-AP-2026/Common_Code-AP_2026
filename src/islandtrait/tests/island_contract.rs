@@ -4,9 +4,11 @@
 //! and its default methods. Its one-berth policy and three-round waiting period
 //! are test-specific choices, not requirements for other island implementations.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
-use ap_2026_common_code_islandtrait::island::{Island, IslandInit, IslandResponse, MoorResponse};
+use ap_2026_common_code_islandtrait::island::{
+    HistoryResponse, Island, IslandInit, IslandResponse, MoorResponse, OptionalServiceResponse, RepairHullResponse,
+};
 
 use ap_2026_common_code_islandtrait::types::{Clue, Params, Round, ShipId};
 
@@ -107,9 +109,13 @@ fn test_default_ask_history() {
         params: Params::default(),
     };
 
-    let mock = MockIsland::new(init);
+    let mut mock = MockIsland::new(init);
     let ship1 = ShipId(1);
-    assert_eq!(mock.ask_history(ship1), None);
+
+    assert_eq!(mock.can_moor(ship1), MoorResponse::Accepted);
+    mock.moor(ship1);
+
+    assert_eq!(mock.ask_history(ship1), OptionalServiceResponse::NotImplemented);
 }
 
 #[test]
@@ -318,8 +324,10 @@ fn test_default_repair_hull() {
     let mut island = MockIsland::new(init);
     let ship1 = ShipId(1);
 
-    // The default implementation does not offer hull repairs.
-    assert!(island.repair_hull(ship1).is_none());
+    assert_eq!(island.can_moor(ship1), MoorResponse::Accepted);
+    island.moor(ship1);
+
+    assert_eq!(island.repair_hull(ship1), OptionalServiceResponse::NotImplemented);
 }
 
 #[test]
@@ -393,4 +401,21 @@ fn test_wait_without_asking_clue() {
     assert_eq!(island.remaining_wait(ship1), Some(0));
     // The first clue request now returns the full clue.
     assert_eq!(island.ask_clue(ship1), IslandResponse::Respond(TEST_CLUE));
+}
+
+#[test]
+fn test_optional_service_response_payloads() {
+    let repair: RepairHullResponse = OptionalServiceResponse::Accepted(3);
+
+    assert_eq!(repair, OptionalServiceResponse::Accepted(3));
+
+    let rejected: RepairHullResponse = OptionalServiceResponse::Refused;
+
+    assert_eq!(rejected, OptionalServiceResponse::Refused);
+
+    let visits = BTreeMap::from([(ShipId(2), vec![4, 8])]);
+
+    let history: HistoryResponse = OptionalServiceResponse::Accepted(visits.clone());
+
+    assert_eq!(history, OptionalServiceResponse::Accepted(visits));
 }
