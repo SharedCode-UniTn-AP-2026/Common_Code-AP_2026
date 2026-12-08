@@ -14,21 +14,12 @@ mod actions;
 // including the possible causes of sinking.
 mod end_reason;
 
-// Defines the game events that can be communicated to participants.
-mod events;
-
 // Defines outgoing letters, delivered letters, and records of
 // correspondence relayed by the Admiralty.
 mod letters;
 
 // Defines the final game outcomes and Ship standings.
 mod outcome;
-
-// Defines the reasons why submitted actions or messages may be rejected.
-mod rejections;
-
-// Defines reports associating a game event with a set of recipient Ships.
-mod report;
 
 // Re-export all public information types to provide a unified
 // access point without exposing the internal module structure.
@@ -37,12 +28,6 @@ pub use actions::*;
 #[allow(unused)]
 pub use end_reason::*;
 #[allow(unused)]
-pub use events::*;
-#[allow(unused)]
 pub use letters::*;
 #[allow(unused)]
 pub use outcome::*;
-#[allow(unused)]
-pub use rejections::*;
-#[allow(unused)]
-pub use report::*;

@@ -91,9 +91,15 @@ pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Eq> {
 
         /// Letters received from other Ships during the round.
         inbox: Vec<Delivered>,
+    },
 
-        /// Rejection reasons associated with invalid submissions or actions.
-        rejected: Vec<Rejection>,
+    /// Notifies a Ship that its submission for a round was rejected.
+    Rejected {
+        /// Number of the round for which the submission was rejected.
+        round: Round,
+
+        /// Reason why the submission was rejected.
+        reason: Rejection,
     },
 
     /// Notifies a Ship that its participation in the game has ended, the Ship must terminate its execution after receiving it.
