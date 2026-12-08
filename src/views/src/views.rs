@@ -1,9 +1,10 @@
 //! Post-round snapshots exposed to individual ships and to team GUIs.
 
 use crate::traits::KeyedSource;
+use crate::report::Report;
 use clues::Clue;
 use geometry::Cell;
-use shared::{Report, Round, ShipId};
+use shared::{Round, ShipId};
 use std::collections::BTreeSet;
 
 /// Operational state of a ship after a round has been resolved.

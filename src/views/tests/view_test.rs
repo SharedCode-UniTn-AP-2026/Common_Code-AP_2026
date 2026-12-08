@@ -5,7 +5,7 @@
 mod common;
 
 use crate::common::{ArraySource, MapSource, assert_clone, assert_debug, assert_eq_trait};
-use ap_2026_common_code_views::{ShipPosition, ShipStatus, ShipView, SpectatorView};
+use ap_2026_common_code_views::{ShipPosition, ShipStatus, ShipView, SpectatorView, Report, Event};
 use clues::Clue;
 use geometry::Cell;
 use shared::{Round, ShipId};
@@ -52,7 +52,7 @@ fn spectator(
 // TODO: We need report and event
 fn report(to: ShipId, event: Event) -> Report {
     Report {
-        to: BTreeSet::from([ship]),
+        to: BTreeSet::from([to]),
         event,
     }
 }
@@ -113,10 +113,10 @@ fn ship_status_afloat_compares_every_field() {
         hull: 3,
         moored: false,
         ally: Some(ShipId(1)),
-        owned_clues: BTreeSet::from(Clue::Beyond {
+        owned_clues: BTreeSet::from([Clue::Beyond {
             centre: Cell { q: 0, r: 0 },
             radius: 5,
-        }),
+        }]),
     };
     let extra_clue = ShipStatus::Afloat {
         position: Cell { q: 2, r: -1 },

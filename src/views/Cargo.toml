@@ -10,3 +10,4 @@ path = "src/lib.rs"
 clues = { workspace = true }
 geometry = { workspace = true }
 shared = { workspace = true }
+islandtrait = { workspace = true }

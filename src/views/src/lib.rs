@@ -96,7 +96,9 @@
 mod rejections;
 mod traits;
 mod views;
+mod report;
 
 pub use rejections::{MailRefused, Rejection, RoundError};
 pub use traits::{EntityId, KeyedSource};
 pub use views::{ShipPosition, ShipStatus, ShipView, SpectatorView};
+pub use report::{Report, Event};
