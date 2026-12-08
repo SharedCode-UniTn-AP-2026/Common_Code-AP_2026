@@ -93,7 +93,7 @@ pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Eq> {
         inbox: Vec<Delivered>,
 
         /// Rejection reasons associated with invalid submissions or actions.
-        rejected: Vec<Rejection>,
+        rejected: Rejection,
     },
 
     /// Notifies a Ship that its participation in the game has ended, the Ship must terminate its execution after receiving it.
