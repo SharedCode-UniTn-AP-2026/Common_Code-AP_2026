@@ -4,17 +4,15 @@ use shared::ShipId;
 use std::time::Duration;
 
 use crate::{
-    api::{
-        admiralty::{AdmiraltyChannelManager, admirality::AdmiraltyMessageManager},
-        ship::{ChannelManager, CommsOutcome},
+    api::admiralty::{AdmiraltyChannelManager, admirality::AdmiraltyMessageManager},
+    channels::channel_management::*,
+    messages::{
+        communication_utils::CommsOutcome,
+        message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
     },
-    messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
 };
 
-impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyChannelManager<T>
-where
-    Self: ChannelManager,
-{
+impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyChannelManager<T> {
     /// Sends a message to every ship.
     ///
     /// If a ship results "disconnected" it gets removed from the BTreeMap of memorized (ShipId, AdmiraltyToShipChannel).

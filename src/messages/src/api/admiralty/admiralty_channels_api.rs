@@ -5,7 +5,7 @@ use shared::ShipId;
 
 use crate::api::admiralty::AdmiraltyChannelManager;
 use crate::channels::channel_generation::*;
-use crate::channels::channel_management::ChannelManager;
+use crate::channels::channel_management::*;
 
 impl<T: Map + Clone + PartialEq + Eq> AdmiraltyChannelManager<T> {
     /// Creates a new instance of AdmiraltyChannelManager.
@@ -26,16 +26,18 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyChannelManager<T> {
     }
 }
 
-impl<T: Map + Clone + PartialEq + Eq> ChannelManager for AdmiraltyChannelManager<T> {
+impl<T: Map + Clone + PartialEq + Eq> CapacityManager for AdmiraltyChannelManager<T> {
+    fn get_channel_capacity(&self) -> usize {
+        self.channel_capacity
+    }
+}
+
+impl<T: Map + Clone + PartialEq + Eq> DeadlineManager for AdmiraltyChannelManager<T> {
     fn set_response_deadline(&mut self, response_deadline: u64) {
         self.response_deadline = response_deadline;
     }
 
     fn get_response_deadline(&self) -> u64 {
         self.response_deadline
-    }
-
-    fn get_channel_capacity(&self) -> usize {
-        self.channel_capacity
     }
 }

@@ -8,7 +8,8 @@ use crate::messages::message_types::{
     AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty,
 };
 
-pub use crate::channels::channel_management::ChannelManager;
+pub use crate::channels::channel_management::CapacityManager;
+pub use crate::channels::channel_management::DeadlineManager;
 pub use crate::messages::communication_utils::CommsOutcome;
 
 /// Trait that the messaging system of the Admiralty has to implement in order to manage messages from/to the Ships and the Cartographer.

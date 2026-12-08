@@ -1,7 +1,6 @@
 use geometry::Map;
 
-use crate::api::ship::ChannelManager;
-use crate::channels::channel_generation::*;
+use crate::{channels::channel_generation::*, channels::channel_management::CapacityManager};
 
 use super::CartographerChannelManager;
 
@@ -14,21 +13,8 @@ impl CartographerChannelManager {
     }
 }
 
-impl ChannelManager for CartographerChannelManager {
-    fn get_response_deadline(&self) -> u64 {
-        println!(
-            "Cartographer has no deadline on communication. To relay deadline to ships send a CartographerToAdmiralty message with the deadline to the Admiralty."
-        );
-        0
-    }
-
+impl CapacityManager for CartographerChannelManager {
     fn get_channel_capacity(&self) -> usize {
         self.channel_capacity
-    }
-
-    fn set_response_deadline(&mut self, _response_deadline: u64) {
-        println!(
-            "Cartographer has no deadline on communication. To relay deadline to ships send a CartographerToAdmiralty message with the deadline to the Admiralty."
-        );
     }
 }

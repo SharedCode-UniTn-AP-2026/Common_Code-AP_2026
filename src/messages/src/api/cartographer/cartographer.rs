@@ -1,7 +1,7 @@
 use crate::channels::channel_types::CartographerToAdmiraltyChannel;
 use crate::messages::message_types::{AdmiraltyToCartographer, CartographerToAdmiralty};
 
-pub use crate::channels::channel_management::ChannelManager;
+pub use crate::channels::channel_management::CapacityManager;
 pub use crate::messages::communication_utils::CommsOutcome;
 
 #[allow(unused)]

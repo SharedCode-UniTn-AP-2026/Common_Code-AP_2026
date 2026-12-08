@@ -3,15 +3,12 @@ use geometry::Map;
 use crate::channels::channel_types::ShipToAdmiraltyChannel;
 use crate::messages::message_types::{AdmiraltyToShip, ShipToAdmiralty};
 
-pub use crate::channels::channel_management::ChannelManager;
+pub use crate::channels::channel_management::CapacityManager;
 pub use crate::messages::communication_utils::CommsOutcome;
 
 pub struct ShipChannelManager<T: Map + Clone + PartialEq + Eq> {
     /// A channel that allows the Admiralty to communicate with the Cartographer.
     pub(super) admiralty_channel: ShipToAdmiraltyChannel<T>,
-
-    /// Maximum time (_milliseconds_) allowed for a ship to respond to a message from the Admiralty.
-    pub(super) response_deadline: u64,
 
     /// Maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
     pub(super) channel_capacity: usize,
