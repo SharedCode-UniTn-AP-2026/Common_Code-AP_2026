@@ -18,14 +18,10 @@ pub use crate::api::{
 // trait, and bidirectional communication endpoint types.
 pub use crate::channels::{
     channel_generation::{ChannelGenerationInterface, ChannelGenerator},
-    channel_management::ChannelManager,
+    channel_management::*,
     channel_types::*,
 };
 
 // Re-export communication outcomes, shared information types,
 // and protocol messages exchanged between game participants.
-pub use crate::messages::{
-    communication_utils::CommsOutcome,
-    info_types::*,
-    message_types::*,
-};
+pub use crate::messages::{communication_utils::CommsOutcome, info_types::*, message_types::*};
