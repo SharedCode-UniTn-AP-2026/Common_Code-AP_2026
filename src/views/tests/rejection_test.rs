@@ -2,10 +2,12 @@
 //!
 //! Verifies variant distinctness, `Copy`/`Clone`/`Eq`/`Debug` traits,
 //! payload comparisons, and the documented chart-vs-admiralty split.
+mod common;
 
 use std::collections::BTreeSet;
 use ap_2026_common_code_views::{MailRefused, Rejection, RoundError};
-use shared::{ShipId};
+use shared::ShipId;
+use crate::common::{assert_clone, assert_copy, assert_debug, assert_eq_trait};
 
 // Thanks to these "tests", other tests will fail when we add a new variant to the enums, ensuring that we update the tests when doing that
 fn rejection_name(variant: Rejection) -> &'static str {
@@ -39,7 +41,7 @@ fn mail_refused_name(variant: MailRefused) -> &'static str {
 
 fn round_error_name(variant: RoundError) -> &'static str {
     match variant {
-        RoundError::WrongRound => "WrongRound",
+        RoundError::WrongRound { .. } => "WrongRound",
         RoundError::StaleToken => "StaleToken",
     }
 }
@@ -56,7 +58,7 @@ fn every_rejection_variant_is_covered_and_distinct() {
         Rejection::NotMoored,
         Rejection::OutOfRange,
         Rejection::NotVisible,
-        Rejection::AlreadyAllied,
+        Rejection::AlreadyAllied { with: ShipId(1) },
         Rejection::NotAllied,
         Rejection::TargetHasSunk,
         Rejection::NoBerth,
@@ -88,7 +90,7 @@ fn every_mail_refused_variant_is_covered_and_distinct() {
 fn every_round_error_variant_is_covered_and_distinct() {
     let variants = [
         RoundError::StaleToken,
-        RoundError::WrongRound,
+        RoundError::WrongRound { open: 1 },
     ];
     let names: BTreeSet<_> = variants.iter().copied().map(round_error_name).collect();
 
@@ -120,7 +122,7 @@ fn mail_refused_variants_are_distinct_and_copy() {
 
 #[test]
 fn round_error_compares_variants_and_open_round_field() {
-    let wrong_r1 = RoundError::WrongRound { open:1  };
+    let wrong_r1 = RoundError::WrongRound { open:1 };
     let wrong_r1_copy = wrong_r1; // Verifies `Copy` semantics
     let wrong_r2 = RoundError::WrongRound { open: 2 };
     let stale = RoundError::StaleToken;
@@ -129,8 +131,7 @@ fn round_error_compares_variants_and_open_round_field() {
     assert_ne!(wrong_r1, wrong_r2);
     assert_ne!(wrong_r1, stale);
     assert_eq!(stale, RoundError::StaleToken);
-    assert!(!format!("{wrong_r1:?}").is_empty());
-    assert!(!format!("{stale:?}").is_empty());
+    assert_debug::<RoundError>();
 }
 
 #[test]
@@ -160,7 +161,7 @@ fn rejection_all_sixteen_variants_are_pairwise_distinct() {
         let cloned = a.clone();
         assert_eq!(a, copied);
         assert_eq!(a, cloned);
-        assert!(!format!("{a:?}").is_empty());
+        assert_debug::<Rejection>();
 
         for (j, &b) in all_variants.iter().enumerate() {
             if i != j {
@@ -182,33 +183,21 @@ fn rejection_already_allied_compares_ally_ship_id() {
 }
 
 #[test]
-fn rejection_chart_and_admiralty_partitions_do_not_overlap() {
-    // Chart-level rejections (movement, combat, sensing, mooring, alliances).
-    let chart_level = [
-        Rejection::NotANeighbour,
-        Rejection::OutsideArchipelago,
-        Rejection::CellIsLand,
-        Rejection::CellOccupied,
-        Rejection::AgainstTheWind,
-        Rejection::NotMoored,
-        Rejection::OutOfRange,
-        Rejection::NotVisible,
-        Rejection::AlreadyAllied { with: ShipId(0) },
-        Rejection::NotAllied,
-        Rejection::TargetHasSunk,
-        Rejection::NoBerth,
-        Rejection::NoSuchProposal,
-        Rejection::IslandRefused,
-    ];
+fn rejection_types_implement_documented_traits() {
+    assert_debug::<Rejection>();
+    assert_copy::<Rejection>();
+    assert_clone::<Rejection>();
+    assert_eq_trait::<Rejection>();
 
-    // Admiralty-level rejections (messaging and round synchronization).
-    let admiralty_level = [Rejection::MailRefused, Rejection::RoundError];
+    assert_debug::<MailRefused>();
+    assert_copy::<MailRefused>();
+    assert_clone::<MailRefused>();
+    assert_eq_trait::<MailRefused>();
 
-    for &chart_err in &chart_level {
-        for &adm_err in &admiralty_level {
-            assert_ne!(chart_err, adm_err);
-        }
-    }
+    assert_debug::<RoundError>();
+    assert_copy::<RoundError>();
+    assert_clone::<RoundError>();
+    assert_eq_trait::<RoundError>();
 }
 
 

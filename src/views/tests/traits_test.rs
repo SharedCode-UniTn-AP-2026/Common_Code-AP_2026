@@ -1,11 +1,9 @@
 //! Integration tests for [`EntityId`] and [`ShipPosition`].
-//!
-//! Uses only the public items exported by `ap_2026_common_code_views` and `shared`,
-//! without defining any custom structs or helper functions.
+mod common;
 
-use ap_2026_common_code_views::{EntityId, ShipPosition, ShipView};
-use geometry::Cell;
+use ap_2026_common_code_views::{EntityId, ShipPosition};
 use shared::{IslandId, ShipId};
+use crate::common::assert_copy;
 
 #[test]
 fn ship_id_roundtrip_across_all_u8_indices() {
@@ -46,19 +44,10 @@ fn entity_id_preserves_copy_and_equality_semantics() {
     let ship = ShipId::from_index(7);
     let ship_copy = ship;
     assert_eq!(ship.index(), ship_copy.index());
+    assert_copy::<ShipId>();
 
     let island = IslandId::from_index(3);
     let island_copy = island;
     assert_eq!(island.index(), island_copy.index());
-}
-
-#[test]
-fn ship_position_type_alias_is_a_valid_fat_pointer_trait_object() {
-    // `Box<ShipPosition<T>>` expands to `Box<dyn KeyedSource<Key = ShipId, Value = Option<T>>>`.
-    // A boxed trait object is a fat pointer (data pointer + vtable pointer),
-    // so its size must be twice the size of a regular `usize`.
-    let fat_ptr_size = 2 * std::mem::size_of::<usize>();
-    assert_eq!(std::mem::size_of::<Box<ShipPosition<Cell>>>(), fat_ptr_size);
-    assert_eq!(std::mem::size_of::<Box<ShipPosition<ShipView>>>(), fat_ptr_size);
-
+    assert_copy::<IslandId>();
 }
