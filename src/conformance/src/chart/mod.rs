@@ -5,7 +5,7 @@ mod conformance;
 mod errors;
 mod outcome;
 
-pub use chart_trait::*;
+pub use chart_trait::Chart;
 pub use conformance::*;
-pub use errors::*;
-pub use outcome::*;
+pub use errors::{GenErrItem, GenError};
+pub use outcome::{Outcome, ShipStanding};

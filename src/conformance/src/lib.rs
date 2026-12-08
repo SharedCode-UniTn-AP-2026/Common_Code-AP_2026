@@ -1,6 +1,10 @@
-//! Do not change these
+//! # Confomrance suite
+//!
+//! Various traits and tests tied to the conformance suite
 #![deny(unsafe_code)]
 #![deny(clippy::pedantic)]
 #![deny(missing_docs)]
 
-pub mod chart;
+mod chart;
+
+pub use chart::*;

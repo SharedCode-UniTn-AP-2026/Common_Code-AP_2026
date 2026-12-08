@@ -3,7 +3,7 @@ use geometry::{Cell, Map};
 use messages::messages::info_types::Action;
 use shared::{IslandId, Params, Rejection, Report, Round, Seed, ShipId};
 use std::fmt::Debug;
-use views::{ShipView, SpectatorView};
+use views::{Rejection, ShipView, SpectatorView};
 
 /// Trait for [`Chart`]
 pub trait Chart: Sized {
