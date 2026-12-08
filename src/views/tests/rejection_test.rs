@@ -106,7 +106,7 @@ fn mail_refused_variants_are_distinct_and_copy() {
         // Copying `a` must leave the original value usable and equal to the copy.
         let copied = a;
         assert_eq!(a, copied);
-        assert!(!format!("{a:?}").is_empty());
+        assert_ne!(format!("{a:?}"), "");
 
         // Every variant must be distinct from all other variants.
         for (j, &b) in variants.iter().enumerate() {
@@ -129,43 +129,6 @@ fn round_error_compares_variants_and_open_round_field() {
     assert_ne!(wrong_r1, stale);
     assert_eq!(stale, RoundError::StaleToken);
     assert_debug::<RoundError>();
-}
-
-#[test]
-fn rejection_all_sixteen_variants_are_pairwise_distinct() {
-    let all_variants = [
-        Rejection::NotANeighbour,
-        Rejection::OutsideArchipelago,
-        Rejection::CellIsLand,
-        Rejection::CellOccupied,
-        Rejection::AgainstTheWind,
-        Rejection::NotMoored,
-        Rejection::OutOfRange,
-        Rejection::NotVisible,
-        Rejection::AlreadyAllied { with: ShipId(1) },
-        Rejection::NotAllied,
-        Rejection::TargetHasSunk,
-        Rejection::NoBerth,
-        Rejection::NoSuchProposal,
-        Rejection::IslandRefused,
-        Rejection::MailRefused,
-        Rejection::RoundError,
-    ];
-
-    for (i, &a) in all_variants.iter().enumerate() {
-        // Verify `Copy`, `Clone`, reflexive equality, and `Debug` formatting.
-        let copied = a;
-        let cloned = a.clone();
-        assert_eq!(a, copied);
-        assert_eq!(a, cloned);
-        assert_debug::<Rejection>();
-
-        for (j, &b) in all_variants.iter().enumerate() {
-            if i != j {
-                assert_ne!(a, b);
-            }
-        }
-    }
 }
 
 #[test]

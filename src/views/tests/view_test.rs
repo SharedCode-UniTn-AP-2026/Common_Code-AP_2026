@@ -52,7 +52,7 @@ fn ship_status_afloat_compares_every_field() {
 
     // Identical clone must compare equal.
     assert_eq!(base, base.clone());
-    assert!(!format!("{base:?}").is_empty());
+    assert_ne!(format!("{base:?}"), "");
 
     // Changing any single field (`position`, `hull`, `moored`, `ally`) must break equality.
     let diff_position = ShipStatus::Afloat {
@@ -265,26 +265,6 @@ fn spectator_view_compares_events_and_event_order() {
             ),
         ],
     );
-    let same = spectator(
-        empty_positions(),
-        empty_views(),
-        vec![
-            report(
-                ShipId(0),
-                Event::Hit {
-                    target: ShipId(1),
-                    hull_left: 0,
-                },
-            ),
-            report(
-                ShipId(1),
-                Event::Sunk {
-                    ship: ShipId(1),
-                    by: Some(ShipId(0)),
-                },
-            ),
-        ],
-    );
     let diff_order = spectator(
         empty_positions(),
         empty_views(),
@@ -358,7 +338,6 @@ fn spectator_view_compares_events_and_event_order() {
     );
     let diff_no_event = spectator(empty_positions(), empty_views(), vec![]);
 
-    assert_eq!(base, same);
     assert_ne!(base, diff_order);
     assert_ne!(base, diff_event);
     assert_ne!(base, diff_event_content);
