@@ -12,23 +12,6 @@ use shared::{Round, ShipId};
 use std::collections::BTreeSet;
 
 // Helper functions
-fn afloat(position: Cell, hull: u32, moored: bool, ally: Option<ShipId>, owned_clues: BTreeSet<Clue>) -> ShipStatus {
-    ShipStatus::Afloat {
-        position,
-        hull,
-        moored,
-        ally,
-        owned_clues,
-    }
-}
-
-fn sunk(round: Round, full_strength_clues_at_sinking: usize) -> ShipStatus {
-    ShipStatus::Sunk {
-        sunk_round: round,
-        full_strength_clues_at_sinking,
-    }
-}
-
 fn empty_positions() -> [Option<Cell>; 6] {
     std::array::from_fn(|_| None)
 }
@@ -40,7 +23,7 @@ fn empty_views() -> [Option<ShipView>; 6] {
 fn spectator(
     ship_position: [Option<Cell>; 6],
     ship_views: [Option<ShipView>; 6],
-    events: Vec<Report>, // TODO: We need report
+    events: Vec<Report>,
 ) -> SpectatorView {
     SpectatorView {
         ship_position: Box::new(ArraySource::new(ship_position)),
@@ -49,7 +32,6 @@ fn spectator(
     }
 }
 
-// TODO: We need report and event
 fn report(to: ShipId, event: Event) -> Report {
     Report {
         to: BTreeSet::from([to]),
@@ -250,21 +232,33 @@ fn spectator_view_compares_every_field() {
     assert_ne!(base, diff_views);
 }
 
-// TODO: Waiting for Report and Event to finish
 #[test]
 fn spectator_view_compares_events_and_event_order() {
-    let base = spectator(empty_positions(), empty_views(), vec![report(ShipId(0), todo!())]);
-    let same = spectator(empty_positions(), empty_views(), vec![report(ShipId(0), todo!())]);
-    let diff_event = spectator(empty_positions(), empty_views(), vec![report(ShipId(1), todo!())]);
-    let diff_order = spectator(
-        empty_positions(),
-        empty_views(),
-        vec![report(ShipId(1), todo!()), report(ShipId(0), todo!())],
-    );
+    let base = spectator(empty_positions(), empty_views(), vec![
+        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 }),
+        report(ShipId(1), Event::Sunk { ship: ShipId(1), by: Some(ShipId(0))})]);
+    let same = spectator(empty_positions(), empty_views(), vec![
+        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 }),
+        report(ShipId(1), Event::Sunk { ship: ShipId(1), by: Some(ShipId(0))})]);
+    let diff_order = spectator(empty_positions(), empty_views(), vec![
+        report(ShipId(1), Event::Sunk { ship: ShipId(1), by: Some(ShipId(0))}),
+        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 })]);
+    let diff_event = spectator(empty_positions(), empty_views(), vec![
+        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 }),
+        report(ShipId(1), Event::Fired { by: ShipId(0), target: ShipId(1) })]);
+    let diff_event_content = spectator(empty_positions(), empty_views(), vec![
+        report(ShipId(0), Event::Hit { target: ShipId(2), hull_left: 0 }),
+        report(ShipId(1), Event::Sunk { ship: ShipId(2), by: Some(ShipId(0))})]);
+    let diff_event_count= spectator(empty_positions(), empty_views(), vec![
+        report(ShipId(0), Event::Hit { target: ShipId(1), hull_left: 0 })]);
+    let diff_no_event = spectator(empty_positions(), empty_views(), vec![]);
 
     assert_eq!(base, same);
-    assert_ne!(base, diff_event);
     assert_ne!(base, diff_order);
+    assert_ne!(base, diff_event);
+    assert_ne!(base, diff_event_content);
+    assert_ne!(base, diff_event_count);
+    assert_ne!(base, diff_no_event);
 }
 
 #[test]
