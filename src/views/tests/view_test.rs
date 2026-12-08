@@ -5,7 +5,7 @@
 mod common;
 
 use crate::common::{ArraySource, MapSource, assert_clone, assert_debug, assert_eq_trait};
-use ap_2026_common_code_views::{ShipPosition, ShipStatus, ShipView, SpectatorView, Report, Event};
+use ap_2026_common_code_views::{Event, Report, ShipPosition, ShipStatus, ShipView, SpectatorView};
 use clues::Clue;
 use geometry::Cell;
 use shared::{Round, ShipId};

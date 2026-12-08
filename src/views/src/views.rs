@@ -1,7 +1,7 @@
 //! Post-round snapshots exposed to individual ships and to team GUIs.
 
-use crate::traits::KeyedSource;
 use crate::report::Report;
+use crate::traits::KeyedSource;
 use clues::Clue;
 use geometry::Cell;
 use shared::{Round, ShipId};
