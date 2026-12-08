@@ -4,10 +4,10 @@
 //! payload comparisons, and the documented chart-vs-admiralty split.
 mod common;
 
-use std::collections::BTreeSet;
+use crate::common::{assert_clone, assert_copy, assert_debug, assert_eq_trait};
 use ap_2026_common_code_views::{MailRefused, Rejection, RoundError};
 use shared::ShipId;
-use crate::common::{assert_clone, assert_copy, assert_debug, assert_eq_trait};
+use std::collections::BTreeSet;
 
 // Thanks to these "tests", other tests will fail when we add a new variant to the enums, ensuring that we update the tests when doing that
 fn rejection_name(variant: Rejection) -> &'static str {
@@ -65,7 +65,7 @@ fn every_rejection_variant_is_covered_and_distinct() {
         Rejection::NoSuchProposal,
         Rejection::IslandRefused,
         Rejection::MailRefused,
-        Rejection::RoundError
+        Rejection::RoundError,
     ];
     let names: BTreeSet<_> = variants.iter().copied().map(rejection_name).collect();
 
@@ -88,10 +88,7 @@ fn every_mail_refused_variant_is_covered_and_distinct() {
 // This is needed to check if new RoundError variants that are not explicitly handled in the tests are added
 #[test]
 fn every_round_error_variant_is_covered_and_distinct() {
-    let variants = [
-        RoundError::StaleToken,
-        RoundError::WrongRound { open: 1 },
-    ];
+    let variants = [RoundError::StaleToken, RoundError::WrongRound { open: 1 }];
     let names: BTreeSet<_> = variants.iter().copied().map(round_error_name).collect();
 
     assert_eq!(names.len(), variants.len());
@@ -122,7 +119,7 @@ fn mail_refused_variants_are_distinct_and_copy() {
 
 #[test]
 fn round_error_compares_variants_and_open_round_field() {
-    let wrong_r1 = RoundError::WrongRound { open:1 };
+    let wrong_r1 = RoundError::WrongRound { open: 1 };
     let wrong_r1_copy = wrong_r1; // Verifies `Copy` semantics
     let wrong_r2 = RoundError::WrongRound { open: 2 };
     let stale = RoundError::StaleToken;
@@ -199,5 +196,3 @@ fn rejection_types_implement_documented_traits() {
     assert_clone::<RoundError>();
     assert_eq_trait::<RoundError>();
 }
-
-

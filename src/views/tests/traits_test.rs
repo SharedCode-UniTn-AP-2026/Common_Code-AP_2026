@@ -1,9 +1,9 @@
 //! Integration tests for [`EntityId`] and [`ShipPosition`].
 mod common;
 
+use crate::common::assert_copy;
 use ap_2026_common_code_views::{EntityId, ShipPosition};
 use shared::{IslandId, ShipId};
-use crate::common::assert_copy;
 
 #[test]
 fn ship_id_roundtrip_across_all_u8_indices() {

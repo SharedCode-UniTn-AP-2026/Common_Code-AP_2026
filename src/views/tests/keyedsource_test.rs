@@ -5,7 +5,6 @@ use common::*;
 use geometry::Cell;
 use shared::ShipId;
 
-
 #[test]
 fn keyed_source_iter_returns_entries_in_ascending_key_order() {
     let source = ArraySource::new([Some(10), None, Some(30)]);
@@ -13,11 +12,7 @@ fn keyed_source_iter_returns_entries_in_ascending_key_order() {
 
     assert_eq!(
         collected,
-        vec![
-            (ShipId(0), Some(10)),
-            (ShipId(1), None),
-            (ShipId(2), Some(30)),
-        ]
+        vec![(ShipId(0), Some(10)), (ShipId(1), None), (ShipId(2), Some(30)),]
     );
     assert!(source.iter().eq(source.iter()));
 }
@@ -35,10 +30,7 @@ fn keyed_source_get_returns_all_values() {
 #[test]
 fn dyn_keyed_source_equality_compares_contents_not_concrete_types() {
     let array: Box<ShipPosition<i32>> = Box::new(ArraySource::new([Some(1), Some(2)]));
-    let map: Box<ShipPosition<i32>> = Box::new(MapSource::<i32>::new([
-        (ShipId(0), Some(1)),
-        (ShipId(1), Some(2)),
-    ]));
+    let map: Box<ShipPosition<i32>> = Box::new(MapSource::<i32>::new([(ShipId(0), Some(1)), (ShipId(1), Some(2))]));
 
     assert_eq!(*array, *map);
 }
@@ -55,10 +47,8 @@ fn dyn_keyed_source_equality_is_order_sensitive() {
 fn dyn_keyed_source_equality_checks_keys_values_and_length() {
     let base: Box<ShipPosition<i32>> = Box::new(ArraySource::new([Some(1), Some(2)]));
     let different_value: Box<ShipPosition<i32>> = Box::new(ArraySource::new([Some(1), Some(3)]));
-    let different_key: Box<ShipPosition<i32>> = Box::new(MapSource::<i32>::new([
-        (ShipId(1), Some(1)),
-        (ShipId(2), Some(2)),
-    ]));
+    let different_key: Box<ShipPosition<i32>> =
+        Box::new(MapSource::<i32>::new([(ShipId(1), Some(1)), (ShipId(2), Some(2))]));
     let shorter: Box<ShipPosition<i32>> = Box::new(ArraySource::new([Some(1)]));
 
     assert_ne!(*base, *different_value);

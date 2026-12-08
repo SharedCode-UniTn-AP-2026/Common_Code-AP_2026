@@ -1,9 +1,9 @@
 mod common;
 
+use crate::common::ArraySource;
 use ap_2026_common_code_views::ShipPosition;
 use geometry::Cell;
 use shared::ShipId;
-use crate::common::ArraySource;
 
 // In this test we just check if ShipPosition correctly returns its values
 #[test]

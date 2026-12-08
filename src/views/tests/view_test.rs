@@ -4,22 +4,15 @@
 //! using only the public types provided by the workspace.
 mod common;
 
-use std::collections::BTreeSet;
+use crate::common::{ArraySource, MapSource, assert_clone, assert_debug, assert_eq_trait};
 use ap_2026_common_code_views::{ShipPosition, ShipStatus, ShipView, SpectatorView};
 use clues::Clue;
 use geometry::Cell;
 use shared::{Round, ShipId};
-use crate::common::{assert_debug, ArraySource, MapSource, assert_clone, assert_eq_trait};
-
+use std::collections::BTreeSet;
 
 // Helper functions
-fn afloat(
-    position: Cell,
-    hull: u32,
-    moored: bool,
-    ally: Option<ShipId>,
-    owned_clues: BTreeSet<Clue>,
-) -> ShipStatus {
+fn afloat(position: Cell, hull: u32, moored: bool, ally: Option<ShipId>, owned_clues: BTreeSet<Clue>) -> ShipStatus {
     ShipStatus::Afloat {
         position,
         hull,
@@ -120,18 +113,27 @@ fn ship_status_afloat_compares_every_field() {
         hull: 3,
         moored: false,
         ally: Some(ShipId(1)),
-        owned_clues: BTreeSet::from(Clue::Beyond { centre: Cell{ q: 0, r: 0 }, radius: 5, } ),
+        owned_clues: BTreeSet::from(Clue::Beyond {
+            centre: Cell { q: 0, r: 0 },
+            radius: 5,
+        }),
     };
     let extra_clue = ShipStatus::Afloat {
         position: Cell { q: 2, r: -1 },
         hull: 3,
         moored: false,
         ally: Some(ShipId(1)),
-        owned_clues: BTreeSet::from(
-            [Clue::Beyond { centre: Cell{ q: 0, r: 0 }, radius: 5, },
-                Clue::Beyond { centre: Cell{ q: 0, r: 0 }, radius: 4, }] ),
+        owned_clues: BTreeSet::from([
+            Clue::Beyond {
+                centre: Cell { q: 0, r: 0 },
+                radius: 5,
+            },
+            Clue::Beyond {
+                centre: Cell { q: 0, r: 0 },
+                radius: 4,
+            },
+        ]),
     };
-
 
     assert_ne!(base, diff_position);
     assert_ne!(base, diff_hull);
@@ -183,19 +185,13 @@ fn ship_view_compares_visible_entries_and_status() {
     };
 
     let view_a = ShipView {
-        view: vec![
-            (ShipId(1), Cell { q: 1, r: 0 }),
-            (ShipId(2), Cell { q: 0, r: 1 }),
-        ],
+        view: vec![(ShipId(1), Cell { q: 1, r: 0 }), (ShipId(2), Cell { q: 0, r: 1 })],
         ship_status: status.clone(),
     };
 
     // Because `view` is a `Vec`, element order is part of structural equality.
     let view_reordered = ShipView {
-        view: vec![
-            (ShipId(2), Cell { q: 0, r: 1 }),
-            (ShipId(1), Cell { q: 1, r: 0 }),
-        ],
+        view: vec![(ShipId(2), Cell { q: 0, r: 1 }), (ShipId(1), Cell { q: 1, r: 0 })],
         ship_status: status,
     };
 
@@ -224,13 +220,15 @@ fn spectator_view_compares_every_field() {
             hull: 10,
             moored: false,
             ally: None,
-            owned_clues: BTreeSet::new() }
+            owned_clues: BTreeSet::new(),
+        },
     };
     let second_view = ShipView {
         view: vec![],
-        ship_status: ShipStatus::Sunk{
+        ship_status: ShipStatus::Sunk {
             sunk_round: 2,
-            full_strength_clues_at_sinking: 0},
+            full_strength_clues_at_sinking: 0,
+        },
     };
 
     let positions_a = empty_positions();
@@ -272,10 +270,7 @@ fn spectator_view_compares_events_and_event_order() {
 #[test]
 fn spectator_view_equality_uses_keyed_source_contract() {
     let array_view = SpectatorView {
-        ship_position: Box::new(ArraySource::new([
-            Some(Cell { q: 0, r: 0 }),
-            None,
-        ])),
+        ship_position: Box::new(ArraySource::new([Some(Cell { q: 0, r: 0 }), None])),
         ship_views: Box::new(ArraySource::<ShipView, 0>::new([])),
         events: vec![],
     };

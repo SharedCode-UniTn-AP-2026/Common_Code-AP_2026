@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt::Debug;
 
 // Static asserts functions
-// N.B: The first 4 functions were suggested by an AI and were deemed a better solution that the original one (runtime check), 
+// N.B: The first 4 functions were suggested by an AI and were deemed a better solution that the original one (runtime check),
 // as they solve the problem at compilation
 pub fn assert_debug<T: std::fmt::Debug>() {}
 pub fn assert_copy<T: Copy>() {}
@@ -31,16 +31,11 @@ impl<T: Debug + Send, const N: usize> KeyedSource for ArraySource<T, N> {
     type Value = Option<T>;
 
     fn iter(&self) -> Box<dyn Iterator<Item = (ShipId, &Option<T>)> + '_> {
-        Box::new(
-            self.entries
-                .iter()
-                .enumerate()
-                .map(|(index, value)| {
-                    // Here we use u8 because the official implementation of ShipId is u8.
-                    let id = u8::try_from(index).expect("test source has at most 256 entries");
-                    (ShipId(id), value)
-                }),
-        )
+        Box::new(self.entries.iter().enumerate().map(|(index, value)| {
+            // Here we use u8 because the official implementation of ShipId is u8.
+            let id = u8::try_from(index).expect("test source has at most 256 entries");
+            (ShipId(id), value)
+        }))
     }
 
     fn get(&self, key: ShipId) -> &Option<T> {
@@ -72,9 +67,7 @@ impl<T: Debug + Send> KeyedSource for MapSource<T> {
 
     // Panics when get fails
     fn get(&self, key: ShipId) -> &Option<T> {
-        self.entries
-            .get(&key)
-            .expect("failed to get requested key")
+        self.entries.get(&key).expect("failed to get requested key")
     }
 }
 
@@ -99,7 +92,7 @@ impl<T: Debug + Send, const N: usize> KeyedSource for ReversedSource<T, N> {
             self.entries
                 .iter()
                 .enumerate()
-                .rev()// Here we reverse iter
+                .rev() // Here we reverse iter
                 .map(|(index, value)| {
                     let id = u8::try_from(index).expect("test source has at most 256 entries");
                     (ShipId(id), value)
