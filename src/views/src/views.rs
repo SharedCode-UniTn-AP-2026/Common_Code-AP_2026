@@ -59,8 +59,7 @@ pub struct ShipView {
 /// Basically what a `#[derive(PartialEq)]` would produce.
 impl PartialEq for ShipView {
     fn eq(&self, other: &Self) -> bool {
-        self.view.as_ref() == other.view.as_ref()
-            && self.ship_status == other.ship_status
+        self.view.as_ref() == other.view.as_ref() && self.ship_status == other.ship_status
     }
 }
 

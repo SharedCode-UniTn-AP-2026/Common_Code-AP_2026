@@ -8,7 +8,7 @@ use crate::common::{ArraySource, MapSource, assert_clone, assert_debug, assert_e
 use ap_2026_common_code_views::{Event, Report, ShipPosition, ShipStatus, ShipView, SpectatorView};
 use clues::Clue;
 use geometry::Cell;
-use shared::{ShipId};
+use shared::ShipId;
 use std::collections::BTreeSet;
 
 // Helper functions
@@ -158,7 +158,6 @@ fn ship_status_sunk_compares_round_and_clues_and_differs_from_afloat() {
 
 #[test]
 fn ship_view_compares_visible_entries_and_status() {
-
     let status = ShipStatus::Afloat {
         position: Cell { q: 0, r: 0 },
         hull: 5,
@@ -168,13 +167,13 @@ fn ship_view_compares_visible_entries_and_status() {
     };
 
     let view_a = ShipView {
-        view: Box::new(ArraySource:: new( [Some(Cell { q: 1, r: 0 }), Some(Cell { q: 0, r: 1 })] )),
+        view: Box::new(ArraySource::new([Some(Cell { q: 1, r: 0 }), Some(Cell { q: 0, r: 1 })])),
         ship_status: status.clone(),
     };
 
     // The only difference in content is the order
     let view_reordered = ShipView {
-        view: Box::new(ArraySource:: new( [Some(Cell { q: 0, r: 1 }), Some(Cell { q: 1, r: 0 })] )),
+        view: Box::new(ArraySource::new([Some(Cell { q: 0, r: 1 }), Some(Cell { q: 1, r: 0 })])),
         ship_status: status,
     };
 
