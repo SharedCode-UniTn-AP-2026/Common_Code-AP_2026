@@ -15,10 +15,7 @@ pub mod harness_prelude;
 pub mod messages;
 
 // TODO:
-// - Docum
-// - Tetsts
 // - Change println! to logging
-// - Reflect changes in protocol
 // - Le deadline sono sbagliate -> Passare ad Instants con i timestamp
 // - La funzione set_response_deadline(&mut self, response_deadline: u64) è logicamente sbagliata e crea della confusione e andrebbe rimossa :
 //      Attualmente ...
@@ -37,12 +34,6 @@ pub mod messages;
 // - ShipView
 // - SpectatorView
 //
-// PROTOCOL REFLECT:
-// - SunkReason was added because a ship has to know who shot it even if it dies
-// - Rejected was put in RoundResult to avoid conflicts between the different TurnMode and it makes more sense generally
-// - Added a Relayed letter to solve #34
-// - Deadlines for the cartographer
-// - Added rejects TooManyClues and TooManyChars
 //
 // RIMUOVERE
 // fn set_response_deadline(&mut self, response_deadline: u64);
