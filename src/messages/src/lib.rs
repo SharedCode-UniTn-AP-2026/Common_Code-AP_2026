@@ -23,7 +23,6 @@ pub mod messages;
 // - (Opzionale) Implementare un sistema di Interrupt per i messaggi Admiralty-Cartographer
 //
 // REFLECT ON MAIN:
-// - EndReason::Sunk(....)
 // - Rejections moved inside RoundResult so that a ship recieves both
 //
 // WAITING ON:

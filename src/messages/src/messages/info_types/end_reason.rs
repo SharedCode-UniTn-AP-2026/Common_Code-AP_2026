@@ -4,18 +4,9 @@ use shared::ShipId;
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum EndReason {
     /// The ship is sunk.
-    Sunk(SunkReason),
+    Sunk,
     /// The ship correctly declared a treasure.
     Declared,
     /// The rounds are over.
     RoundCap,
-}
-
-/// The reason why a ship was sunk.
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
-pub enum SunkReason {
-    /// The ship hit a rock.
-    HitRock,
-    /// The ship was shot by another ship.
-    Shot(ShipId),
 }
