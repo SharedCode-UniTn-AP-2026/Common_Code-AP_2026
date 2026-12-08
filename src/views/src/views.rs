@@ -44,12 +44,24 @@ pub type ShipPosition<T> = dyn KeyedSource<Key = ShipId, Value = Option<T>>;
 /// Post-round snapshot visible to a single ship.
 ///
 /// Includes all ships observed directly by the ship and its ally
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct ShipView {
     /// All `(ShipId, Cell)` pairs visible to the ship and its ally after the round.
-    pub view: Vec<(ShipId, Cell)>,
+    pub view: Box<ShipPosition<Cell>>,
     /// Updated operational state of the ship after the round.
     pub ship_status: ShipStatus,
+}
+
+/// Compares two [`ShipView`]s field by field.
+///
+/// Two views are equal if and only if `view` and `ship_status`
+/// are equal.
+/// Basically what a `#[derive(PartialEq)]` would produce.
+impl PartialEq for ShipView {
+    fn eq(&self, other: &Self) -> bool {
+        self.view.as_ref() == other.view.as_ref()
+            && self.ship_status == other.ship_status
+    }
 }
 
 /// Complete post-round game state snapshot exposed to a team's GUI.

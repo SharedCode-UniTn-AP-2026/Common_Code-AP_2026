@@ -8,7 +8,7 @@ use crate::common::{ArraySource, MapSource, assert_clone, assert_debug, assert_e
 use ap_2026_common_code_views::{Event, Report, ShipPosition, ShipStatus, ShipView, SpectatorView};
 use clues::Clue;
 use geometry::Cell;
-use shared::{Round, ShipId};
+use shared::{ShipId};
 use std::collections::BTreeSet;
 
 // Helper functions
@@ -158,6 +158,7 @@ fn ship_status_sunk_compares_round_and_clues_and_differs_from_afloat() {
 
 #[test]
 fn ship_view_compares_visible_entries_and_status() {
+
     let status = ShipStatus::Afloat {
         position: Cell { q: 0, r: 0 },
         hull: 5,
@@ -167,25 +168,24 @@ fn ship_view_compares_visible_entries_and_status() {
     };
 
     let view_a = ShipView {
-        view: vec![(ShipId(1), Cell { q: 1, r: 0 }), (ShipId(2), Cell { q: 0, r: 1 })],
+        view: Box::new(ArraySource:: new( [Some(Cell { q: 1, r: 0 }), Some(Cell { q: 0, r: 1 })] )),
         ship_status: status.clone(),
     };
 
-    // Because `view` is a `Vec`, element order is part of structural equality.
+    // The only difference in content is the order
     let view_reordered = ShipView {
-        view: vec![(ShipId(2), Cell { q: 0, r: 1 }), (ShipId(1), Cell { q: 1, r: 0 })],
+        view: Box::new(ArraySource:: new( [Some(Cell { q: 0, r: 1 }), Some(Cell { q: 1, r: 0 })] )),
         ship_status: status,
     };
 
     let view_sunk = ShipView {
-        view: vec![],
+        view: Box::new(ArraySource::new([])),
         ship_status: ShipStatus::Sunk {
             sunk_round: 4,
             full_strength_clues_at_sinking: 0,
         },
     };
 
-    assert_eq!(view_a, view_a.clone());
     assert_ne!(view_a, view_reordered);
     assert_ne!(view_a, view_sunk);
     assert_debug::<ShipView>();
@@ -196,7 +196,17 @@ fn spectator_view_compares_every_field() {
     let cell_a = Cell { q: 0, r: 0 };
     let cell_b = Cell { q: 1, r: 0 };
     let first_view = ShipView {
-        view: vec![(ShipId(1), cell_b)],
+        view: Box::new(ArraySource::new([Some(cell_b)])),
+        ship_status: ShipStatus::Afloat {
+            position: cell_a,
+            hull: 10,
+            moored: false,
+            ally: None,
+            owned_clues: BTreeSet::new(),
+        },
+    };
+    let same_first_view = ShipView {
+        view: Box::new(ArraySource::new([Some(cell_b)])),
         ship_status: ShipStatus::Afloat {
             position: cell_a,
             hull: 10,
@@ -206,7 +216,7 @@ fn spectator_view_compares_every_field() {
         },
     };
     let second_view = ShipView {
-        view: vec![],
+        view: Box::new(ArraySource::new([])),
         ship_status: ShipStatus::Sunk {
             sunk_round: 2,
             full_strength_clues_at_sinking: 0,
@@ -219,11 +229,13 @@ fn spectator_view_compares_every_field() {
 
     let mut views_with_first = empty_views();
     views_with_first[0] = Some(first_view);
-    let mut views_with_second = views_with_first.clone();
+    let mut same_views_with_first = empty_views();
+    same_views_with_first[0] = Some(same_first_view);
+    let mut views_with_second = empty_views();
     views_with_second[0] = Some(second_view);
 
-    let base = spectator(positions_a, views_with_first.clone(), vec![]);
-    let same = spectator(positions_a, views_with_first, vec![]);
+    let base = spectator(positions_a, views_with_first, vec![]);
+    let same = spectator(positions_a, same_views_with_first, vec![]);
     let diff_position = spectator(positions_b, empty_views(), vec![]);
     let diff_views = spectator(positions_a, views_with_second, vec![]);
 
@@ -389,8 +401,7 @@ fn view_types_implement_documented_traits() {
     assert_eq_trait::<ShipStatus>();
 
     assert_debug::<ShipView>();
-    assert_clone::<ShipView>();
-    assert_eq_trait::<ShipView>();
+    assert_eq_trait::<ShipStatus>();
 
     assert_debug::<SpectatorView>();
     assert_debug::<Box<ShipPosition<Cell>>>();
