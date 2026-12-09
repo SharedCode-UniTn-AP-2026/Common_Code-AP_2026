@@ -86,9 +86,6 @@ where
         /// Number of the completed round.
         round: Round,
 
-        /// Updated game state visible to the receiving Ship.
-        view: ShipView,
-
         /// Events the receiving Ship is allowed to observe.
         events: Vec<Event>,
 
@@ -96,7 +93,7 @@ where
         inbox: Vec<Delivered>,
 
         /// Rejection reasons associated with invalid submissions or actions.
-        rejected: Rejection,
+        rejected: Option<Rejection>,
     },
 
     /// Notifies a Ship that its participation in the game has ended.
