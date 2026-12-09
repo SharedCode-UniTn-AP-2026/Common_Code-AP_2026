@@ -9,7 +9,7 @@ impl<T: Map + Clone + PartialEq + Send> ShipChannelManager<T> {
     pub fn new(channel_generator: &mut ChannelGenerator<T>, shipid: ShipId) -> Self {
         Self {
             admiralty_channel: channel_generator.get_ship_endpoint(shipid),
-            channel_capacity: channel_generator.channel_capacity.clone(),
+            channel_capacity: channel_generator.channel_capacity,
         }
     }
 }

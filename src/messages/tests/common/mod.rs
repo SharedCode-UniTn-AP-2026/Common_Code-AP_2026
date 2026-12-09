@@ -66,7 +66,6 @@ pub fn new_shipview() -> ShipView {
     }
 }
 
-#[allow(dead_code)]
 pub fn new_admiralty_to_ship() -> AdmiraltyToShip<DefaultMap> {
     AdmiraltyToShip::GameOver {
         round: 1,
@@ -78,7 +77,6 @@ pub fn new_admiralty_to_ship() -> AdmiraltyToShip<DefaultMap> {
     }
 }
 
-#[allow(dead_code)]
 pub fn new_admiralty_to_ship_unclonable() -> AdmiraltyToShip<DefaultMap> {
     AdmiraltyToShip::RoundOpen {
         round: 1,
@@ -88,11 +86,28 @@ pub fn new_admiralty_to_ship_unclonable() -> AdmiraltyToShip<DefaultMap> {
     }
 }
 
-#[allow(dead_code)]
 pub fn new_ship_to_admiralty() -> ShipToAdmiralty {
     ShipToAdmiralty::Submit {
         round: 1,
         token: TurnToken::new(1),
+        action: Action::Hold,
+        outbox: vec![],
+    }
+}
+
+pub fn round_open(round: Round, deadline_ms: u32) -> AdmiraltyToShip<DefaultMap> {
+    AdmiraltyToShip::RoundOpen {
+        round,
+        deadline_ms,
+        view: TODO,
+        token: TurnToken::new(u64::from(round)),
+    }
+}
+
+pub fn submit(round: Round, nonce: u64) -> ShipToAdmiralty {
+    ShipToAdmiralty::Submit {
+        round,
+        token: TurnToken::new(nonce),
         action: Action::Hold,
         outbox: vec![],
     }

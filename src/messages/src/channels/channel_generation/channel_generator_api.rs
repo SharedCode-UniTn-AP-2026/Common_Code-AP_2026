@@ -141,11 +141,7 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGenerationInterface<T> for Channe
     ///
     /// All channels are created before their endpoints are distributed
     /// to the corresponding participants.
-    fn generate_channels<U: Iterator<Item = ShipId>>(
-        ship_ids: U,
-        channel_capacity: usize,
-        channel_deadline: u64,
-    ) -> ChannelGenerator<T> {
+    fn generate_channels<U: Iterator<Item = ShipId>>(ship_ids: U, channel_capacity: usize) -> ChannelGenerator<T> {
         // Generate the communication endpoints for all participating Ships.
         let (ship_endpoints, admirality_enpoints_ship) = Self::generate_ship_channels(ship_ids, channel_capacity);
 
@@ -166,7 +162,6 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGenerationInterface<T> for Channe
             ships_endpoints: ship_endpoints,
             cartographer_endpoint: Some(cartographer_endpoint),
             channel_capacity,
-            channel_deadline,
         }
     }
 

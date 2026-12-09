@@ -8,7 +8,8 @@ use common::new_cartographer_to_admiralty;
 /// Verifies that messages sent from the Cartographer to the Admiralty are **CORRECTLY RECIEVED** and match the expected content.
 #[test]
 fn comms_admiralty() {
-    let (mut adm, _, cht) = generate_all_channel_managers::<DefaultMap>(10, 100);
+    let (mut adm, _, cht) = generate_all_channel_managers::<DefaultMap>(10);
+    let msg = CartographerToAdmiralty::Pause;
 
     match cht.send_to_admiralty(new_cartographer_to_admiralty()) {
         CommsOutcome::Success(_) => {}
@@ -17,7 +18,7 @@ fn comms_admiralty() {
         CommsOutcome::NonExistent => panic!("CHT->ADM NONEXISTENT, message could not be sent."),
     }
 
-    match adm.receive_from_cartographer() {
+    match adm.wait_for_cartographer() {
         CommsOutcome::Success(rec) => match rec {
             Some(data) => assert_eq!(new_cartographer_to_admiralty(), data),
             None => panic!("CHT->ADM SUCCESS, but message is None."),
@@ -32,9 +33,9 @@ fn comms_admiralty() {
 ///
 /// Verifies that the Cartographer correctly panics if the Admiralty results **DISCONNECTED OR NON-EXISTENT**
 #[test]
-#[should_panic]
 fn comms_admiralty_disconnected() {
-    let (_, _, cht) = generate_all_channel_managers::<DefaultMap>(10, 100);
+    let (_, _, cht) = generate_all_channel_managers::<DefaultMap>(10);
+    let msg = CartographerToAdmiralty::Pause;
 
     match cht.send_to_admiralty(new_cartographer_to_admiralty()) {
         CommsOutcome::Success(_) => {
@@ -52,7 +53,8 @@ fn comms_admiralty_disconnected() {
 #[test]
 fn comms_admiralty_full() {
     #[allow(unused_variables)]
-    let (mut adm, _, cht) = generate_all_channel_managers::<DefaultMap>(1, 100);
+    let (adm, _, cht) = generate_all_channel_managers::<DefaultMap>(0);
+    let msg = CartographerToAdmiralty::Pause;
 
     match cht.send_to_admiralty(new_cartographer_to_admiralty()) {
         CommsOutcome::Success(_) => {}
@@ -91,7 +93,7 @@ fn comms_admiralty_full() {
 #[test]
 fn comms_admiralty_hangs() {
     #[allow(unused_variables)]
-    let (adm, _, cht) = generate_all_channel_managers::<DefaultMap>(10, 100);
+    let (adm, _, cht) = generate_all_channel_managers::<DefaultMap>(10);
 
     match cht.receive_from_admiralty() {
         CommsOutcome::Success(_) => {

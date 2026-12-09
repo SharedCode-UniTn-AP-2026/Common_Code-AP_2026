@@ -30,6 +30,9 @@ pub trait ShipMessageManager<T: Map + Clone + PartialEq + Send> {
     /// The ship then can select the action and call submit
     // fn round_open(&self) -> RoundOpen;
 
+    /// Blocks until a message from the Admiralty arrives.
     ///
+    /// Returns `CommsOutcome::NonExistent` once the Admiralty has dropped its endpoint and the
+    /// channel is empty, so a Ship that has received `GameOver` can return instead of waiting.
     fn receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToShip<T>>;
 }

@@ -50,10 +50,6 @@ pub struct ChannelGenerator<T: Map + Clone + PartialEq + Send> {
 
     /// Maximum number of messages that each bounded channel can buffer.
     pub(crate) channel_capacity: usize,
-
-    /// Initial response deadline, expressed in milliseconds,
-    /// used to configure the Admiralty and Ship channel managers.
-    pub(crate) channel_deadline: u64,
 }
 
 /// Internal interface for creating communication channels.
@@ -159,17 +155,12 @@ pub trait ChannelGenerationInterface<T: Map + Clone + PartialEq + Send> {
     ///
     /// * `ship_ids` - Iterator over the identifiers of participating Ships.
     /// * `channel_capacity` - Maximum buffer capacity of each channel.
-    /// * `channel_deadline` - Initial response deadline in milliseconds.
     ///
     /// # Returns
     ///
     /// A channel generator containing all generated endpoints
     /// and their associated configuration.
-    fn generate_channels<U: Iterator<Item = ShipId>>(
-        ship_ids: U,
-        channel_capacity: usize,
-        channel_deadline: u64,
-    ) -> ChannelGenerator<T>;
+    fn generate_channels<U: Iterator<Item = ShipId>>(ship_ids: U, channel_capacity: usize) -> ChannelGenerator<T>;
 
     /// Transfers ownership of all Admiralty communication endpoints
     /// to the caller.
