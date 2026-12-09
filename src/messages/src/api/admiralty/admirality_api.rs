@@ -1,7 +1,7 @@
-use crossbeam_channel::{RecvError, RecvTimeoutError, TryRecvError, TrySendError};
+use crossbeam_channel::{RecvTimeoutError, TrySendError};
 use geometry::Map;
 use shared::ShipId;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::{
     api::admiralty::{AdmiraltyChannelManager, OpenRound, admirality::AdmiraltyMessageManager},
@@ -12,10 +12,7 @@ use crate::{
 };
 
 impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for AdmiraltyChannelManager<T> {
-    /// Sends a message to every ship.
-    ///
-    /// If a ship results "disconnected" it gets removed from the BTreeMap of memorized (ShipId, AdmiraltyToShipChannel).
-    fn broadcast_to_ship(&mut self, message: AdmiraltyToShip<T>) {
+    fn broadcast_to_ship(&mut self, message: AdmiraltyToShip<T>) -> CommsOutcome<T> {
         let open_round = OpenRound::starting_now(&message);
         let mut disconneted_ships: Vec<ShipId> = vec![];
         for (id, channel) in &self.ship_channels {
@@ -40,22 +37,15 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
                 }
             } else {
                 println!("Failed to clone message for ship {:?}. Message dropped.", id);
-                return;
+                return CommsOutcome::NonExistent;
             }
         }
         for id in disconneted_ships {
             self.remove_ship(id);
         }
+        CommsOutcome::Success(None)
     }
 
-    /// Sends a message to a ship.
-    ///
-    /// If a ship results "disconnected" it gets removed from the BTreeMap of memorized (ShipId, AdmiraltyToShipChannel).
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(None)` : Message sent
-    /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
-    /// - `CommsOutcome::NonExistent` : Message could not be sent because either the ShipId has never existed or the corresponding ship has been disconnected
     fn send_to_ship(&mut self, ship_id: ShipId, message: AdmiraltyToShip<T>) -> CommsOutcome<AdmiraltyToShip<T>> {
         if let Some(channel) = self.ship_channels.get(&ship_id) {
             let open_round = OpenRound::starting_now(&message);
@@ -85,14 +75,6 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         }
     }
 
-    /// Recieves the submission of a ship for its open round.
-    ///
-    /// If a ship results "disconnected" it gets removed from the `BTreeMap` of memorized (`ShipId`, `AdmiraltyToShipChannel`).
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(message)` : First submission for the open round. One already queued when the deadline passes is still accepted
-    /// - `CommsOutcome::TimeOut` : The deadline has passed, or no round is open for this ship
-    /// - `CommsOutcome::NonExistent` : Message could not be recieved because either the `ShipId` has never existed or the corresponding ship has been disconnected
     fn receive_from_ship(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty> {
         let Some(channel) = self.ship_channels.get(&ship_id) else {
             println!("Tried to receive message from ship with the non-existing id : {ship_id:?}. ");
@@ -120,12 +102,6 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         }
     }
 
-    /// Sends a message to the cartographer.
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(None)` : Message sent
-    /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
-    /// - `CommsOutcome::NonExistent` : The cartographer has disconnected
     fn send_to_cartographer(&mut self, message: AdmiraltyToCartographer) -> CommsOutcome<AdmiraltyToCartographer> {
         let Some(channel) = &self.cartographer_channel else {
             return CommsOutcome::NonExistent;
@@ -140,35 +116,36 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         }
     }
 
-    /// Returns the next queued message from the cartographer without waiting.
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(Some(message))` : Message recieved
-    /// - `CommsOutcome::Success(None)` : No message is queued
-    /// - `CommsOutcome::NonExistent` : The cartographer has disconnected
     fn try_receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty> {
         let Some(channel) = &self.cartographer_channel else {
             return CommsOutcome::NonExistent;
         };
-        match channel.rx.try_recv() {
+        match channel.rx.recv_timeout(Duration::from_millis(50)) {
             Ok(message) => CommsOutcome::Success(Some(message)),
-            Err(TryRecvError::Empty) => CommsOutcome::Success(None),
-            Err(TryRecvError::Disconnected) => self.disconnect_cartographer(),
+            Err(RecvTimeoutError::Timeout) => CommsOutcome::TimeOut,
+            Err(RecvTimeoutError::Disconnected) => self.disconnect_cartographer(),
         }
     }
 
-    /// Blocks until the cartographer sends a message.
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(Some(message))` : Message recieved
-    /// - `CommsOutcome::NonExistent` : The cartographer has disconnected, so the game should resume
-    fn wait_for_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty> {
+    fn wait_receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty> {
         let Some(channel) = &self.cartographer_channel else {
             return CommsOutcome::NonExistent;
         };
-        match channel.rx.recv() {
-            Ok(message) => CommsOutcome::Success(Some(message)),
-            Err(RecvError) => self.disconnect_cartographer(),
+
+        loop {
+            match channel.rx.recv_timeout(Duration::from_millis(500)) {
+                Ok(message) => {
+                    break CommsOutcome::Success(Some(message));
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    println!(
+                        "Message from cartographer not received within 500ms, waiting again. The cartographer might be hanging"
+                    );
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    break self.disconnect_cartographer();
+                }
+            }
         }
     }
 }
