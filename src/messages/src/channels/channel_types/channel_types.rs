@@ -24,7 +24,7 @@ use crate::messages::message_types::{
 ///
 /// The generic parameter `T` represents the map implementation
 /// used in messages received from the Admiralty.
-pub struct ShipToAdmiraltyChannel<T: Map + Clone + PartialEq + Eq> {
+pub struct ShipToAdmiraltyChannel<T: Map + Clone + PartialEq + Send> {
     /// Sender for outgoing messages directed to the Admiralty.
     pub tx: Sender<ShipToAdmiralty>,
 
@@ -32,7 +32,7 @@ pub struct ShipToAdmiraltyChannel<T: Map + Clone + PartialEq + Eq> {
     pub rx: Receiver<AdmiraltyToShip<T>>,
 }
 
-impl<T: Map + Clone + PartialEq + Eq> ShipToAdmiraltyChannel<T> {
+impl<T: Map + Clone + PartialEq + Send> ShipToAdmiraltyChannel<T> {
     /// Constructs a Ship communication endpoint from an existing
     /// sender and receiver.
     ///
@@ -55,7 +55,7 @@ impl<T: Map + Clone + PartialEq + Eq> ShipToAdmiraltyChannel<T> {
 ///
 /// The generic parameter `T` represents the map implementation
 /// used in messages sent to the Ship.
-pub struct AdmiraltyToShipChannel<T: Map + Clone + PartialEq + Eq> {
+pub struct AdmiraltyToShipChannel<T: Map + Clone + PartialEq + Send> {
     /// Sender for outgoing messages directed to the Ship.
     pub tx: Sender<AdmiraltyToShip<T>>,
 
@@ -63,7 +63,7 @@ pub struct AdmiraltyToShipChannel<T: Map + Clone + PartialEq + Eq> {
     pub rx: Receiver<ShipToAdmiralty>,
 }
 
-impl<T: Map + Clone + PartialEq + Eq> AdmiraltyToShipChannel<T> {
+impl<T: Map + Clone + PartialEq + Send> AdmiraltyToShipChannel<T> {
     /// Constructs an Admiralty communication endpoint for a specific
     /// Ship using an existing sender and receiver.
     ///

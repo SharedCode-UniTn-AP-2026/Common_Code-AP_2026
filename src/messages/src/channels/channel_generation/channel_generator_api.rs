@@ -23,7 +23,7 @@ use crate::{
 ///
 /// Each communication direction has an independent channel with
 /// a configurable buffer capacity.
-impl<T: Map + Clone + PartialEq + Eq> ChannelGeneration<T> for ChannelGenerator<T> {
+impl<T: Map + Clone + PartialEq + Send> ChannelGeneration<T> for ChannelGenerator<T> {
     /// Creates a bounded channel carrying messages from the Admiralty
     /// to a Ship.
     fn generate_channels_admiralty_to_ship(
@@ -135,7 +135,7 @@ impl<T: Map + Clone + PartialEq + Eq> ChannelGeneration<T> for ChannelGenerator<
 /// Endpoints are temporarily stored within the generator and moved
 /// to their corresponding participants when requested, preventing
 /// the same endpoint from being retrieved more than once.
-impl<T: Map + Clone + PartialEq + Eq> ChannelGenerationInterface<T> for ChannelGenerator<T> {
+impl<T: Map + Clone + PartialEq + Send> ChannelGenerationInterface<T> for ChannelGenerator<T> {
     /// Initializes the complete communication infrastructure for
     /// the supplied Ships, the Admiralty, and the Cartographer.
     ///

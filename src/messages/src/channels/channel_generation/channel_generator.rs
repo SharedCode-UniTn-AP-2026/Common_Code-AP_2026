@@ -19,7 +19,7 @@ use crate::{channels::channel_types::*, messages::message_types::*};
 ///
 /// The generic parameter `T` represents the map implementation
 /// used by the communication protocol.
-pub struct AdmiraltyEndpoints<T: Map + Clone + PartialEq + Eq> {
+pub struct AdmiraltyEndpoints<T: Map + Clone + PartialEq + Send> {
     /// Communication endpoints for each Ship, indexed by its unique identifier.
     pub ships: BTreeMap<ShipId, AdmiraltyToShipChannel<T>>,
 
@@ -35,7 +35,7 @@ pub struct AdmiraltyEndpoints<T: Map + Clone + PartialEq + Eq> {
 ///
 /// This ensures that each endpoint is assigned only once
 /// through the channel generation interface.
-pub struct ChannelGenerator<T: Map + Clone + PartialEq + Eq> {
+pub struct ChannelGenerator<T: Map + Clone + PartialEq + Send> {
     /// Stores the Admiralty endpoints until they are assigned.
     /// Becomes `None` after extraction.
     pub(super) admiralty_endpoints: Option<AdmiraltyEndpoints<T>>,
@@ -60,7 +60,7 @@ pub struct ChannelGenerator<T: Map + Clone + PartialEq + Eq> {
 ///
 /// Provides low-level methods for generating unidirectional channels
 /// and combining their endpoints into bidirectional communication links.
-pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Eq> {
+pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Send> {
     /// Creates a bounded channel for messages sent from the Admiralty
     /// to a Ship.
     ///
@@ -148,7 +148,7 @@ pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Eq> {
 /// without manually constructing senders and receivers.
 ///
 /// Each endpoint can be retrieved only once.
-pub trait ChannelGenerationInterface<T: Map + Clone + PartialEq + Eq> {
+pub trait ChannelGenerationInterface<T: Map + Clone + PartialEq + Send> {
     /// Initializes a channel generator containing all communication
     /// endpoints required by the Admiralty, Ships, and Cartographer.
     ///
