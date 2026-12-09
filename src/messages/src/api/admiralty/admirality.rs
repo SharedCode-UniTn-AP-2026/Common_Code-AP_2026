@@ -13,7 +13,7 @@ pub use crate::channels::channel_management::DeadlineManager;
 pub use crate::messages::communication_utils::CommsOutcome;
 
 /// Trait that the messaging system of the Admiralty has to implement in order to manage messages from/to the Ships and the Cartographer.
-pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Eq> {
+pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     /// Sends a message to all ships.
     ///
     /// Intended to be used for system messages like `Welcome` and `GameOver`
@@ -35,7 +35,7 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Eq> {
 /// - A channel that allows the Admiralty to communicate with the Cartographer.
 /// - The maximum time (in milliseconds) allowed for a ship to respond to a message from the Admiralty.
 /// - The maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
-pub struct AdmiraltyChannelManager<T: Map + Clone + PartialEq + Eq> {
+pub struct AdmiraltyChannelManager<T: Map + Clone + PartialEq + Send> {
     /// A BTreeMap that maps a ShipId to its respective channels that allow the Admiralty to communicate with that Ship.
     pub(super) ship_channels: BTreeMap<ShipId, AdmiraltyToShipChannel<T>>,
 

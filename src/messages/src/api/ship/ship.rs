@@ -6,7 +6,7 @@ use crate::messages::message_types::{AdmiraltyToShip, ShipToAdmiralty};
 pub use crate::channels::channel_management::CapacityManager;
 pub use crate::messages::communication_utils::CommsOutcome;
 
-pub struct ShipChannelManager<T: Map + Clone + PartialEq + Eq> {
+pub struct ShipChannelManager<T: Map + Clone + PartialEq + Send> {
     /// A channel that allows the Admiralty to communicate with the Cartographer.
     pub(super) admiralty_channel: ShipToAdmiraltyChannel<T>,
 
@@ -16,7 +16,7 @@ pub struct ShipChannelManager<T: Map + Clone + PartialEq + Eq> {
 
 /// Trait that defines helper functions for entities that have to manage messages from/to the Ships.
 #[allow(unused)]
-pub trait ShipMessageManager<T: Map + Clone + PartialEq + Eq> {
+pub trait ShipMessageManager<T: Map + Clone + PartialEq + Send> {
     /// Wait welcome message received by Admiralty
     // fn wait_welcome(&self) -> Welcome;
 

@@ -7,7 +7,7 @@ use crate::api::admiralty::AdmiraltyChannelManager;
 use crate::channels::channel_generation::*;
 use crate::channels::channel_management::*;
 
-impl<T: Map + Clone + PartialEq + Eq> AdmiraltyChannelManager<T> {
+impl<T: Map + Clone + PartialEq + Send> AdmiraltyChannelManager<T> {
     /// Creates a new instance of AdmiraltyChannelManager.
     pub fn new(channel_generator: &mut ChannelGenerator<T>) -> Self {
         let admiralty_enpoints = channel_generator.get_admiralty_endpoints();
@@ -26,13 +26,13 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyChannelManager<T> {
     }
 }
 
-impl<T: Map + Clone + PartialEq + Eq> CapacityManager for AdmiraltyChannelManager<T> {
+impl<T: Map + Clone + PartialEq + Send> CapacityManager for AdmiraltyChannelManager<T> {
     fn get_channel_capacity(&self) -> usize {
         self.channel_capacity
     }
 }
 
-impl<T: Map + Clone + PartialEq + Eq> DeadlineManager for AdmiraltyChannelManager<T> {
+impl<T: Map + Clone + PartialEq + Send> DeadlineManager for AdmiraltyChannelManager<T> {
     fn set_response_deadline(&mut self, response_deadline: u64) {
         self.response_deadline = response_deadline;
     }

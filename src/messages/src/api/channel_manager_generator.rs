@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use geometry::Map;
 use shared::ShipId;
 
@@ -6,7 +8,7 @@ use super::cartographer::*;
 use super::ship::*;
 use crate::channels::channel_generation::*;
 
-pub fn generate_all_channel_managers<T: Map + Clone + PartialEq + Eq>(
+pub fn generate_all_channel_managers<T: Map + Clone + PartialEq + Send>(
     channel_capacity: usize,
     channel_deadline: u64,
 ) -> (

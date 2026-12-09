@@ -11,7 +11,7 @@ use crate::{
     messages::message_types::{AdmiraltyToShip, ShipToAdmiralty},
 };
 
-impl<T: Map + Clone + PartialEq + Eq> ShipMessageManager<T> for ShipChannelManager<T> {
+impl<T: Map + Clone + PartialEq + Send> ShipMessageManager<T> for ShipChannelManager<T> {
     fn send_to_admiralty(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty> {
         match self.admiralty_channel.tx.try_send(message) {
             Ok(_) => CommsOutcome::Success(None),
