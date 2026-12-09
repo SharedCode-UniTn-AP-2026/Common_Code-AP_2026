@@ -1,6 +1,9 @@
 use geometry::Map;
 
-use crate::{channels::channel_generation::*, channels::channel_management::CapacityManager};
+use crate::{
+    channels::channel_generation::{ChannelGenerationInterface, ChannelGenerator},
+    channels::channel_management::CapacityManager,
+};
 
 use super::CartographerChannelManager;
 

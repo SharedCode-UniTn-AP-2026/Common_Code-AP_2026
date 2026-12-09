@@ -1,5 +1,5 @@
 use geometry::Map;
-use shared::*;
+use shared::{Params, Round, Seed, ShipId, TurnToken};
 use views::{Event, Rejection, ShipView};
 
 use crate::messages::info_types::{Action, Delivered, EndReason, Letter, Outcome};
@@ -21,7 +21,7 @@ where
         /// Round number for which the submission is intended.
         round: Round,
 
-        /// Token received in RoundOpen, used to validate the submission.
+        /// Token received in `RoundOpen`, used to validate the submission.
         token: TurnToken,
 
         /// Action the Ship intends to perform during the round.

@@ -6,8 +6,8 @@ use geometry::Map;
 use shared::ShipId;
 
 use crate::api::admiralty::AdmiraltyChannelManager;
-use crate::channels::channel_generation::*;
-use crate::channels::channel_management::*;
+use crate::channels::channel_generation::{ChannelGenerationInterface, ChannelGenerator};
+use crate::channels::channel_management::CapacityManager;
 
 impl<T: Map + Clone + PartialEq + Send> AdmiraltyChannelManager<T> {
     /// Creates an Admiralty channel manager and takes the Admiralty endpoints from the generator.

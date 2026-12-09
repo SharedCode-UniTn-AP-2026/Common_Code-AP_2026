@@ -1,7 +1,10 @@
 use geometry::Map;
 use shared::ShipId;
 
-use crate::{api::ship::ShipChannelManager, channels::channel_generation::*};
+use crate::{
+    api::ship::ShipChannelManager,
+    channels::channel_generation::{ChannelGenerationInterface, ChannelGenerator},
+};
 
 pub use crate::channels::channel_management::CapacityManager;
 

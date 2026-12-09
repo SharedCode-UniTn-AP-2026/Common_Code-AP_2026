@@ -24,7 +24,7 @@ fn simulate_multithreaded_communication_ship() {
 
     let mut threads = vec![];
 
-    for (shipid, channel) in ships.into_iter() {
+    for (shipid, channel) in ships {
         adm.send_to_ship(shipid, round_open(1, 50));
         let ship_thread = thread::spawn(move || {
             match channel.receive_from_admiralty() {
@@ -43,13 +43,13 @@ fn simulate_multithreaded_communication_ship() {
                 CommsOutcome::Full => panic!("SHP->ADM FULL, message could not be sent."),
                 CommsOutcome::TimeOut => panic!("SHP->ADM TIMEOUT, message could not be sent."),
                 CommsOutcome::NonExistent => panic!("SHP->ADM NONEXISTENT, message could not be sent."),
-            };
+            }
         });
 
         threads.push(ship_thread);
     }
 
-    for shipid in ShipId::ALL.into_iter() {
+    for shipid in ShipId::ALL {
         match adm.receive_from_ship(shipid) {
             CommsOutcome::Success(rec) => match rec {
                 Some(data) => assert_eq!(submit(1, 1), data),

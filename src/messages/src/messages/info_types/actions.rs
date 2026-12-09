@@ -6,7 +6,7 @@
 //! The Admiralty forwards the action to the Chart, which validates
 //! its legality and applies its effects to the game state.
 //!
-//! Invalid actions are rejected and treated as Action::Hold.
+//! Invalid actions are rejected and treated as `Action::Hold`.
 
 use geometry::Cell;
 use shared::{IslandId, ShipId};

@@ -13,9 +13,12 @@ use shared::ShipId;
 use crate::{
     channels::{
         channel_generation::{AdmiraltyEndpoints, ChannelGeneration, ChannelGenerationInterface, ChannelGenerator},
-        channel_types::*,
+        channel_types::{
+            AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, CartographerToAdmiraltyChannel,
+            ShipToAdmiraltyChannel,
+        },
     },
-    messages::message_types::*,
+    messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
 };
 
 /// Implements the low-level channel generation mechanisms using
@@ -243,8 +246,7 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGenerationInterface<T> for Channe
         match self.ships_endpoints.remove(&shipid) {
             Some(channel) => channel,
             None => panic!(
-                "ShipId {:?} does not exist in the generated channels. Probably it has already been assigned",
-                shipid
+                "ShipId {shipid:?} does not exist in the generated channels. Probably it has already been assigned"
             ),
         }
     }

@@ -4,7 +4,7 @@ use shared::ShipId;
 use std::time::{Duration, Instant};
 
 use crate::{
-    api::admiralty::{AdmiraltyChannelManager, OpenRound, admirality::AdmiraltyMessageManager},
+    api::admiralty::{AdmiraltyChannelManager, OpenRound, admirality_definitions::AdmiraltyMessageManager},
     messages::{
         communication_utils::CommsOutcome,
         message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
@@ -36,7 +36,7 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
                     },
                 }
             } else {
-                println!("Failed to clone message for ship {:?}. Message dropped.", id);
+                println!("Failed to clone message for ship {id:?}. Message dropped.");
                 return CommsOutcome::NonExistent;
             }
         }
@@ -67,10 +67,7 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
                 }
             }
         } else {
-            println!(
-                "Tried to send message to ship with the non-existing id : {:?}. ",
-                ship_id
-            );
+            println!("Tried to send message to ship with the non-existing id : {ship_id:?}. ");
             CommsOutcome::NonExistent
         }
     }

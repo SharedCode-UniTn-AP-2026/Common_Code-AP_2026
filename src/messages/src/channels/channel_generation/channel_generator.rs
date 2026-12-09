@@ -10,7 +10,12 @@ use crossbeam_channel::{Receiver, Sender};
 use geometry::Map;
 use shared::ShipId;
 
-use crate::{channels::channel_types::*, messages::message_types::*};
+use crate::{
+    channels::channel_types::{
+        AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, CartographerToAdmiraltyChannel, ShipToAdmiraltyChannel,
+    },
+    messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
+};
 
 /// Groups all communication endpoints owned by the Admiralty.
 ///

@@ -26,9 +26,6 @@ pub struct ShipChannelManager<T: Map + Clone + PartialEq + Send> {
 /// Implementations submit actions to the Admiralty and receive protocol messages.
 #[allow(unused)]
 pub trait ShipMessageManager<T: Map + Clone + PartialEq + Send> {
-    /// Waits for the welcome message from the Admiralty.
-    // fn wait_welcome(&self) -> Welcome;
-
     /// Sends a submission or other outbound message to the Admiralty.
     ///
     /// This is normally used to submit the Ship's action and outgoing letters.
@@ -43,11 +40,6 @@ pub trait ShipMessageManager<T: Map + Clone + PartialEq + Send> {
     /// * `CommsOutcome::Full` when the channel has no available buffer slot.
     /// * `CommsOutcome::NonExistent` when the Admiralty has disconnected.
     fn send_to_admiralty(&self, message: ShipToAdmiralty) -> CommsOutcome<ShipToAdmiralty>;
-
-    /// Waits for the `RoundOpen` message from the Admiralty.
-    ///
-    /// The Ship can then select an action and submit it.
-    // fn round_open(&self) -> RoundOpen;
 
     /// Blocks until a message from the Admiralty arrives.
     ///

@@ -12,7 +12,7 @@ use crate::common::{round_open, submit};
 fn comms_admiralty() {
     let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(10);
 
-    for (shipid, channel) in ships.iter() {
+    for (shipid, channel) in &ships {
         adm.send_to_ship(*shipid, round_open(1, 1000));
 
         match channel.send_to_admiralty(submit(1, 1)) {
@@ -40,7 +40,7 @@ fn comms_admiralty() {
 fn comms_admiralty_disconnected() {
     let (_, ships, _) = generate_all_channel_managers::<DefaultMap>(10);
 
-    for (_, channel) in ships.iter() {
+    for channel in ships.values() {
         match channel.send_to_admiralty(new_ship_to_admiralty()) {
             CommsOutcome::Success(_) => {
                 panic!("SHP->ADM SUCCESS, should have failed because admiralty does not exist.")
@@ -60,7 +60,7 @@ fn comms_admiralty_full() {
     #[allow(unused_variables)]
     let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(1);
 
-    for (shipid, channel) in ships.iter() {
+    for (shipid, channel) in &ships {
         adm.send_to_ship(*shipid, round_open(1, 1000));
         match channel.send_to_admiralty(submit(1, 1)) {
             CommsOutcome::Success(_) => {}
@@ -70,7 +70,7 @@ fn comms_admiralty_full() {
         }
     }
 
-    for (_, channel) in ships.iter() {
+    for channel in ships.values() {
         match channel.send_to_admiralty(submit(2, 2)) {
             CommsOutcome::Success(_) => {
                 panic!("SHP->ADM SUCCESS, should have failed because admiralty channel is full.")
@@ -81,7 +81,7 @@ fn comms_admiralty_full() {
         }
     }
 
-    for (shipid, _) in ships.iter() {
+    for shipid in ships.keys() {
         match adm.receive_from_ship(*shipid) {
             CommsOutcome::Success(_) => {}
             CommsOutcome::Full => panic!("SHP->ADM FULL, message could not be recv."),
@@ -90,7 +90,7 @@ fn comms_admiralty_full() {
         }
     }
 
-    for (shipid, channel) in ships.iter() {
+    for (shipid, channel) in &ships {
         adm.send_to_ship(*shipid, round_open(2, 1000));
         match channel.send_to_admiralty(submit(2, 2)) {
             CommsOutcome::Success(_) => {}

@@ -4,7 +4,7 @@ use geometry::Map;
 use crate::{
     api::ship::{
         CommsOutcome,
-        ship::{ShipChannelManager, ShipMessageManager},
+        ship_definitions::{ShipChannelManager, ShipMessageManager},
     },
     messages::message_types::{AdmiraltyToShip, ShipToAdmiralty},
 };

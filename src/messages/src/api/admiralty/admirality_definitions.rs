@@ -118,7 +118,7 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
 /// - Each Ship's currently open round and its submission deadline.
 /// - The maximum buffer capacity of the communication channels.
 pub struct AdmiraltyChannelManager<T: Map + Clone + PartialEq + Send> {
-    /// A BTreeMap that maps a ShipId to its respective channels that allow the Admiralty to communicate with that Ship.
+    /// A `BTreeMap` that maps a `ShipId` to its respective channels that allow the Admiralty to communicate with that Ship.
     pub(super) ship_channels: BTreeMap<ShipId, AdmiraltyToShipChannel<T>>,
 
     /// A channel that allows the Admiralty to communicate with the Cartographer.

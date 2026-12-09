@@ -73,7 +73,7 @@ pub fn new_admiralty_to_ship() -> AdmiraltyToShip<DefaultMap> {
         round: 1,
         reason: EndReason::Declared,
         outcome: Some(Outcome::Declared {
-            winner: ShipId { 0: 0 },
+            winner: ShipId(0),
             treasure: Cell { q: 1, r: 1 },
         }),
     }

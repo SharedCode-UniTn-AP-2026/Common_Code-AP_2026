@@ -12,7 +12,7 @@ fn channel_generation() {
     let adm = AdmiraltyChannelManager::new(&mut chn_generator);
     for i in 0..6 {
         #[allow(unused_variables)]
-        let shp = ShipChannelManager::new(&mut chn_generator, ShipId { 0: i });
+        let shp = ShipChannelManager::new(&mut chn_generator, ShipId(i));
     }
     #[allow(unused_variables)]
     let crt = CartographerChannelManager::new(&mut chn_generator);
@@ -28,20 +28,22 @@ fn channel_management() {
 
 /// Tests the impossibility of having two Ship channel managers of the same type (Admiralty, Ship, Cartographer) in the same channel generator, when generated without the help of the `generate_all_channel_managers` function.
 #[test]
-#[should_panic]
+#[should_panic(
+    expected = "ShipId ShipId(0) does not exist in the generated channels. Probably it has already been assigned"
+)]
 fn avoid_channel_duplication_ship() {
     let ship_ids = ShipId::ALL;
     let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10);
 
     #[allow(unused_variables)]
-    let shp0 = ShipChannelManager::new(&mut chn_generator, ShipId { 0: 0 });
+    let shp0 = ShipChannelManager::new(&mut chn_generator, ShipId(0));
     #[allow(unused_variables)]
-    let shp1 = ShipChannelManager::new(&mut chn_generator, ShipId { 0: 0 });
+    let shp1 = ShipChannelManager::new(&mut chn_generator, ShipId(0));
 }
 
 /// Tests the impossibility of having two Cartographer channel managers of the same type (Admiralty, Ship, Cartographer) in the same channel generator, when generated without the help of the `generate_all_channel_managers` function.
 #[test]
-#[should_panic]
+#[should_panic(expected = "Cartographer endpoint has already been assigned")]
 fn avoid_channel_duplication_cartographer() {
     let ship_ids = ShipId::ALL;
     let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10);
@@ -54,7 +56,7 @@ fn avoid_channel_duplication_cartographer() {
 
 /// Tests the impossibility of having two Admiralty channel managers of the same type (Admiralty, Ship, Cartographer) in the same channel generator, when generated without the help of the `generate_all_channel_managers` function.
 #[test]
-#[should_panic]
+#[should_panic(expected = "Admiralty endpoints have already been assigned")]
 fn avoid_channel_duplication_admiralty() {
     let ship_ids = ShipId::ALL;
     let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10);
@@ -74,28 +76,23 @@ fn channel_function() {
     let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10);
 
     let adm = chn_generator.get_admiralty_endpoints();
-    let shp = chn_generator.get_ship_endpoint(ShipId { 0: 0 });
+    let shp = chn_generator.get_ship_endpoint(ShipId(0));
 
-    match adm
-        .ships
-        .get(&ShipId { 0: 0 })
-        .unwrap()
-        .tx
-        .send(AdmiraltyToShip::GameOver {
-            round: 1,
-            reason: EndReason::Declared,
-            outcome: Some(Outcome::Declared {
-                winner: ShipId { 0: 0 },
-                treasure: Cell { q: 1, r: 1 },
-            }),
-        }) {
-        Ok(_) => {}
-        Err(e) => panic!("Error sending message to ship: {:?}", e),
+    match adm.ships.get(&ShipId(0)).unwrap().tx.send(AdmiraltyToShip::GameOver {
+        round: 1,
+        reason: EndReason::Declared,
+        outcome: Some(Outcome::Declared {
+            winner: ShipId(0),
+            treasure: Cell { q: 1, r: 1 },
+        }),
+    }) {
+        Ok(()) => {}
+        Err(e) => panic!("Error sending message to ship: {e:?}"),
     }
 
     let res = shp.rx.try_recv().unwrap();
 
-    println!("Received message from Admiralty: {:?}", res);
+    println!("Received message from Admiralty: {res:?}");
 
     assert_eq!(
         res,
@@ -103,7 +100,7 @@ fn channel_function() {
             round: 1,
             reason: EndReason::Declared,
             outcome: Some(Outcome::Declared {
-                winner: ShipId { 0: 0 },
+                winner: ShipId(0),
                 treasure: Cell { q: 1, r: 1 },
             }),
         }

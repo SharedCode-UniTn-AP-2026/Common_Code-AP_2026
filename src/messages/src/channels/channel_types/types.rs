@@ -44,6 +44,7 @@ impl<T: Map + Clone + PartialEq + Send> ShipToAdmiraltyChannel<T> {
     /// # Returns
     ///
     /// A bidirectional endpoint owned by the Ship.
+    #[must_use]
     pub fn new(tx: Sender<ShipToAdmiralty>, rx: Receiver<AdmiraltyToShip<T>>) -> Self {
         Self { tx, rx }
     }
@@ -79,6 +80,7 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyToShipChannel<T> {
     /// # Returns
     ///
     /// A bidirectional endpoint owned by the Admiralty for this Ship.
+    #[must_use]
     pub fn new(tx: Sender<AdmiraltyToShip<T>>, rx: Receiver<ShipToAdmiralty>) -> Self {
         Self { tx, rx }
     }
@@ -110,6 +112,7 @@ impl CartographerToAdmiraltyChannel {
     /// # Returns
     ///
     /// A bidirectional endpoint owned by the Cartographer.
+    #[must_use]
     pub fn new(tx: Sender<CartographerToAdmiralty>, rx: Receiver<AdmiraltyToCartographer>) -> Self {
         Self { tx, rx }
     }
@@ -143,6 +146,7 @@ impl AdmiraltyToCartographerChannel {
     /// # Returns
     ///
     /// A bidirectional endpoint owned by the Admiralty.
+    #[must_use]
     pub fn new(tx: Sender<AdmiraltyToCartographer>, rx: Receiver<CartographerToAdmiralty>) -> Self {
         Self { tx, rx }
     }

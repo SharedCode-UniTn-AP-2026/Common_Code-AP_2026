@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use geometry::Map;
 use shared::ShipId;
 
-use super::admiralty::*;
-use super::cartographer::*;
-use super::ship::*;
-use crate::channels::channel_generation::*;
+use super::admiralty::AdmiraltyChannelManager;
+use super::cartographer::CartographerChannelManager;
+use super::ship::ShipChannelManager;
+use crate::channels::channel_generation::{ChannelGenerationInterface, ChannelGenerator};
 
 /// # Generate all channel managers
 ///
@@ -27,6 +27,7 @@ use crate::channels::channel_generation::*;
 /// 1. The Admiralty channel manager.
 /// 2. A `BTreeMap` of Ship channel managers, indexed by [`ShipId`].
 /// 3. The Cartographer channel manager.
+#[must_use]
 pub fn generate_all_channel_managers<T: Map + Clone + PartialEq + Send>(
     channel_capacity: usize,
 ) -> (

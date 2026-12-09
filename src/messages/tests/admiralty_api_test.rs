@@ -140,10 +140,10 @@ fn comms_cartographer_full() {
 fn comms_ships() {
     let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(10);
 
-    adm.send_to_ship(ShipId { 0: 0 }, new_admiralty_to_ship());
+    adm.send_to_ship(ShipId(0), new_admiralty_to_ship());
 
     match ships
-        .get(&ShipId { 0: 0 })
+        .get(&ShipId(0))
         .expect("ShipId non existent")
         .receive_from_admiralty()
     {
@@ -173,7 +173,7 @@ fn comms_ships_broadcast() {
         CommsOutcome::NonExistent => panic!("ADM->SHP NONEXISTENT, message could not be sent."),
     }
 
-    for (_, channel) in ships.iter() {
+    for channel in ships.values() {
         match channel.receive_from_admiralty() {
             CommsOutcome::Success(rec) => match rec {
                 Some(data) => assert_eq!(new_admiralty_to_ship(), data),
@@ -201,13 +201,13 @@ fn comms_ship_not_exists() {
     #[allow(unused_variables)]
     let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
 
-    match adm.send_to_ship(ShipId { 0: 10 }, new_admiralty_to_ship()) {
+    match adm.send_to_ship(ShipId(10), new_admiralty_to_ship()) {
         CommsOutcome::Success(_) => panic!("ADM->SHP SUCCESS, should have failed because ship does not exist."),
         CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be recv."),
         CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be recv."),
         CommsOutcome::NonExistent => {}
     }
-    match adm.receive_from_ship(ShipId { 0: 10 }) {
+    match adm.receive_from_ship(ShipId(10)) {
         CommsOutcome::Success(_) => panic!("ADM->SHP SUCCESS, should have failed because ship does not exist."),
         CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be recv."),
         CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be recv."),
@@ -222,13 +222,13 @@ fn comms_ship_not_exists() {
 fn comms_ship_disconnected() {
     let (mut adm, _, _) = generate_all_channel_managers::<DefaultMap>(10);
 
-    match adm.send_to_ship(ShipId { 0: 0 }, new_admiralty_to_ship()) {
+    match adm.send_to_ship(ShipId(0), new_admiralty_to_ship()) {
         CommsOutcome::Success(_) => panic!("ADM->SHP SUCCESS, should have failed because ship does not exist."),
         CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be recv."),
         CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be recv."),
         CommsOutcome::NonExistent => {}
     }
-    match adm.receive_from_ship(ShipId { 0: 1 }) {
+    match adm.receive_from_ship(ShipId(1)) {
         CommsOutcome::Success(_) => panic!("ADM->SHP SUCCESS, should have failed because ship does not exist."),
         CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be recv."),
         CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be recv."),
@@ -244,7 +244,7 @@ fn comms_ship_hangs() {
     #[allow(unused_variables)]
     let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
 
-    match adm.receive_from_ship(ShipId { 0: 0 }) {
+    match adm.receive_from_ship(ShipId(0)) {
         CommsOutcome::Success(_) => {
             panic!("CHT->ADM SUCCESS, should have hanged here but somehow the result is a success.")
         }
@@ -262,14 +262,14 @@ fn comms_ship_full() {
     #[allow(unused_variables)]
     let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(1);
 
-    match adm.send_to_ship(ShipId { 0: 0 }, new_admiralty_to_ship()) {
+    match adm.send_to_ship(ShipId(0), new_admiralty_to_ship()) {
         CommsOutcome::Success(_) => {}
         CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be sent."),
         CommsOutcome::TimeOut => panic!("CHT->ADM TIMEOUT, message could not be recv."),
         CommsOutcome::NonExistent => panic!("CHT->ADM NONEXISTENT, message could not be recv."),
     }
 
-    match adm.send_to_ship(ShipId { 0: 0 }, new_admiralty_to_ship()) {
+    match adm.send_to_ship(ShipId(0), new_admiralty_to_ship()) {
         CommsOutcome::Success(_) => {
             panic!("CHT->ADM SUCCESS, should have hanged here but somehow the result is a success.")
         }
@@ -279,7 +279,7 @@ fn comms_ship_full() {
     }
 
     match shp
-        .get(&ShipId { 0: 0 })
+        .get(&ShipId(0))
         .expect("Non existent ShipId")
         .receive_from_admiralty()
     {
@@ -289,7 +289,7 @@ fn comms_ship_full() {
         CommsOutcome::NonExistent => panic!("CHT->ADM NONEXISTENT, message could not be recv."),
     }
 
-    match adm.send_to_ship(ShipId { 0: 0 }, new_admiralty_to_ship()) {
+    match adm.send_to_ship(ShipId(0), new_admiralty_to_ship()) {
         CommsOutcome::Success(_) => {}
         CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be sent."),
         CommsOutcome::TimeOut => panic!("CHT->ADM TIMEOUT, message could not be recv."),
@@ -321,14 +321,14 @@ fn deadline_shared_by_all_ships() {
 fn queued_submission_accepted_after_deadline() {
     let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
 
-    adm.send_to_ship(ShipId { 0: 0 }, round_open(1, 100));
+    adm.send_to_ship(ShipId(0), round_open(1, 100));
     std::thread::sleep(Duration::from_millis(150));
 
-    shp.get(&ShipId { 0: 0 })
+    shp.get(&ShipId(0))
         .expect("ShipId non existent")
         .send_to_admiralty(submit(1, 1));
 
-    match adm.receive_from_ship(ShipId { 0: 0 }) {
+    match adm.receive_from_ship(ShipId(0)) {
         CommsOutcome::Success(Some(message)) => assert_eq!(message, submit(1, 1)),
         _ => panic!("A submission queued before the receive call is accepted even after the deadline."),
     }
@@ -337,25 +337,25 @@ fn queued_submission_accepted_after_deadline() {
 #[test]
 fn receive_without_round_open() {
     let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
-    shp.get(&ShipId { 0: 0 })
+    shp.get(&ShipId(0))
         .expect("ShipId non existent")
         .send_to_admiralty(submit(1, 1));
 
-    assert!(matches!(adm.receive_from_ship(ShipId { 0: 0 }), CommsOutcome::TimeOut));
+    assert!(matches!(adm.receive_from_ship(ShipId(0)), CommsOutcome::TimeOut));
 }
 
 #[test]
 fn stale_submission_discarded() {
     let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
-    shp.get(&ShipId { 0: 0 })
+    shp.get(&ShipId(0))
         .expect("ShipId non existent")
         .send_to_admiralty(submit(1, 1));
-    adm.send_to_ship(ShipId { 0: 0 }, round_open(2, 1000));
-    shp.get(&ShipId { 0: 0 })
+    adm.send_to_ship(ShipId(0), round_open(2, 1000));
+    shp.get(&ShipId(0))
         .expect("ShipId non existent")
         .send_to_admiralty(submit(2, 2));
 
-    match adm.receive_from_ship(ShipId { 0: 0 }) {
+    match adm.receive_from_ship(ShipId(0)) {
         CommsOutcome::Success(Some(message)) => assert_eq!(message, submit(2, 2)),
         _ => panic!("The submission for the open round was not received."),
     }
@@ -365,25 +365,25 @@ fn stale_submission_discarded() {
 fn first_submission_counts() {
     let (mut adm, shp, _) = generate_all_channel_managers::<DefaultMap>(10);
 
-    adm.send_to_ship(ShipId { 0: 0 }, round_open(1, 1000));
-    shp.get(&ShipId { 0: 0 })
+    adm.send_to_ship(ShipId(0), round_open(1, 1000));
+    shp.get(&ShipId(0))
         .expect("ShipId non existent")
         .send_to_admiralty(submit(1, 1));
-    shp.get(&ShipId { 0: 0 })
+    shp.get(&ShipId(0))
         .expect("ShipId non existent")
         .send_to_admiralty(submit(1, 2));
 
-    match adm.receive_from_ship(ShipId { 0: 0 }) {
+    match adm.receive_from_ship(ShipId(0)) {
         CommsOutcome::Success(Some(message)) => assert_eq!(message, submit(1, 1)),
         _ => panic!("The first submission for the open round was not received."),
     }
-    assert!(matches!(adm.receive_from_ship(ShipId { 0: 0 }), CommsOutcome::TimeOut));
+    assert!(matches!(adm.receive_from_ship(ShipId(0)), CommsOutcome::TimeOut));
 
-    adm.send_to_ship(ShipId { 0: 0 }, round_open(2, 1000));
-    shp.get(&ShipId { 0: 0 })
+    adm.send_to_ship(ShipId(0), round_open(2, 1000));
+    shp.get(&ShipId(0))
         .expect("ShipId non existent")
         .send_to_admiralty(submit(2, 3));
-    match adm.receive_from_ship(ShipId { 0: 0 }) {
+    match adm.receive_from_ship(ShipId(0)) {
         CommsOutcome::Success(Some(message)) => assert_eq!(message, submit(2, 3)),
         _ => panic!("The duplicate submission for round 1 hid the one for round 2."),
     }

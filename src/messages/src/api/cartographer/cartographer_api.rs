@@ -4,7 +4,7 @@ use crossbeam_channel::{RecvTimeoutError, TryRecvError, TrySendError};
 
 use crate::{
     api::{
-        cartographer::cartographer::{CartographerChannelManager, CartographerMessageManager},
+        cartographer::cartographer_definitions::{CartographerChannelManager, CartographerMessageManager},
         ship::CommsOutcome,
     },
     messages::message_types::{AdmiraltyToCartographer, CartographerToAdmiralty},
