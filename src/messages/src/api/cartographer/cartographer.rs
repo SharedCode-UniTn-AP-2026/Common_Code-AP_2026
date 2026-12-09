@@ -4,44 +4,61 @@ use crate::messages::message_types::{AdmiraltyToCartographer, CartographerToAdmi
 pub use crate::channels::channel_management::CapacityManager;
 pub use crate::messages::communication_utils::CommsOutcome;
 
+/// # Cartographer channel manager
+///
+/// Manages the Cartographer's communication channel with the Admiralty.
+///
+/// Stores:
+/// - A channel that allows the Cartographer to communicate with the Admiralty.
+/// - The maximum capacity of the channel used for communication with the Admiralty.
 #[allow(unused)]
 pub struct CartographerChannelManager {
-    /// A channel that allows the Admiralty to communicate with the Cartographer.
+    /// Channel used by the Cartographer to communicate with the Admiralty.
     pub(super) admiralty_channel: CartographerToAdmiraltyChannel,
 
-    /// Maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
+    /// Maximum number of messages that each communication channel can buffer.
     pub(super) channel_capacity: usize,
 }
 
-/// Trait that defines helper functions for entities that have to manage messages from/to the Cartographer
+/// Defines the Cartographer side of the messaging protocol.
+///
+/// Implementations exchange control messages and state reports with the Admiralty.
 #[allow(unused)]
 pub trait CartographerMessageManager {
     /// Sends a message to the Admiralty.
     ///
+    /// # Arguments
+    ///
+    /// * `message` - Message to send.
+    ///
     /// # Returns
-    /// - `CommsOutcome::Success(None)` : Message sent
-    /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
-    /// - `CommsOutcome::NonExistent` : Message could not be sent because admiralty has disconnected
+    ///
+    /// * `CommsOutcome::Success(None)` when the message was sent.
+    /// * `CommsOutcome::Full` when the channel has no available buffer slot.
+    /// * `CommsOutcome::NonExistent` when the Admiralty has disconnected.
     fn send_to_admiralty(&self, message: CartographerToAdmiralty) -> CommsOutcome<CartographerToAdmiralty>;
 
-    /// Returns the next queued message from the admiralty waiting for a maximum of 50ms.
+    /// Attempts to receive the next queued Admiralty message, waiting at most 50 ms.
     ///
-    /// Could be used to check if the admiralty has sent a message while the game is running.
+    /// This can be used to check for Admiralty messages while the game is running.
     ///
     /// # Returns
-    /// - `CommsOutcome::Success(Some(message))` : Message recieved
-    /// - `CommsOutcome::TimeOut` : No message is queued
-    /// - `CommsOutcome::NonExistent` : The admiralty has disconnected
+    ///
+    /// * `CommsOutcome::Success(Some(message))` when a message was received.
+    /// * `CommsOutcome::TimeOut` when no message arrived within 50 ms.
+    /// * `CommsOutcome::NonExistent` when the Admiralty has disconnected.
     fn try_receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToCartographer>;
 
-    /// Blocks until the admiralty sends a message.
+    /// Blocks until the Admiralty sends a message or disconnects.
     ///
     /// Intended to be called when waiting for the next state.
     ///
-    /// Periodically prints a message if the admiralty does not respond within 500ms, to indicate that it might be hanging.
+    /// If no message arrives within 500 ms, the implementation prints a warning and
+    /// continues waiting.
     ///
     /// # Returns
-    /// - `CommsOutcome::Success(Some(message))` : Message recieved
-    /// - `CommsOutcome::NonExistent` : The admiralty has disconnected, so the game should resume
+    ///
+    /// * `CommsOutcome::Success(Some(message))` when a message was received.
+    /// * `CommsOutcome::NonExistent` when the Admiralty disconnected.
     fn wait_receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToCartographer>;
 }

@@ -1,10 +1,14 @@
 use clues::Clue;
 use shared::{Round, ShipId};
 
-/// Letter sent by a Ship to another Ship.
+/// # Outgoing letter
+///
+/// Letter sent by one Ship to another Ship.
 ///
 /// Letters are included in the outbox of a submission and are
 /// relayed by the Admiralty without interpreting their contents.
+///
+/// # Limits
 ///
 /// Each submission may contain at most three letters.
 /// Each letter may contain at most four Clues and 256 characters.
@@ -22,6 +26,8 @@ pub struct Letter {
     pub text: String,
 }
 
+/// # Delivered letter
+///
 /// Letter delivered to a Ship by the Admiralty.
 ///
 /// The Admiralty attaches the sender's identity and the round
@@ -43,6 +49,8 @@ pub struct Delivered {
     pub text: String,
 }
 
+/// # Relayed letter
+///
 /// Record of a letter relayed between two Ships.
 ///
 /// Used by the Admiralty to report inter-Ship communications

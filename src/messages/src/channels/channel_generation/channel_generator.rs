@@ -60,8 +60,13 @@ pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Send> {
     /// Creates a bounded channel for messages sent from the Admiralty
     /// to a Ship.
     ///
-    /// Returns the sender owned by the Admiralty and the receiver
-    /// owned by the Ship.
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages.
+    ///
+    /// # Returns
+    ///
+    /// The Admiralty-owned sender followed by the Ship-owned receiver.
     fn generate_channels_admiralty_to_ship(
         channel_capacity: usize,
     ) -> (Sender<AdmiraltyToShip<T>>, Receiver<AdmiraltyToShip<T>>);
@@ -69,8 +74,13 @@ pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Send> {
     /// Creates a bounded channel for messages sent from a Ship
     /// to the Admiralty.
     ///
-    /// Returns the sender owned by the Ship and the receiver
-    /// owned by the Admiralty.
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages.
+    ///
+    /// # Returns
+    ///
+    /// The Ship-owned sender followed by the Admiralty-owned receiver.
     fn generate_channels_ship_to_admiralty(
         channel_capacity: usize,
     ) -> (Sender<ShipToAdmiralty>, Receiver<ShipToAdmiralty>);
@@ -78,8 +88,13 @@ pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Send> {
     /// Creates a bounded channel for messages sent from the Admiralty
     /// to the Cartographer.
     ///
-    /// Returns the sender owned by the Admiralty and the receiver
-    /// owned by the Cartographer.
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages.
+    ///
+    /// # Returns
+    ///
+    /// The Admiralty-owned sender followed by the Cartographer-owned receiver.
     fn generate_channels_admiralty_to_cartographer(
         channel_capacity: usize,
     ) -> (Sender<AdmiraltyToCartographer>, Receiver<AdmiraltyToCartographer>);
@@ -87,8 +102,13 @@ pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Send> {
     /// Creates a bounded channel for messages sent from the Cartographer
     /// to the Admiralty.
     ///
-    /// Returns the sender owned by the Cartographer and the receiver
-    /// owned by the Admiralty.
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages.
+    ///
+    /// # Returns
+    ///
+    /// The Cartographer-owned sender followed by the Admiralty-owned receiver.
     fn generate_channels_cartographer_to_admiralty(
         channel_capacity: usize,
     ) -> (Sender<CartographerToAdmiralty>, Receiver<CartographerToAdmiralty>);
@@ -124,6 +144,11 @@ pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Send> {
     /// Admiralty and the Cartographer.
     ///
     /// The link consists of two bounded channels with the same capacity.
+    ///
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages in each
+    ///   direction.
     ///
     /// # Returns
     ///
@@ -183,6 +208,10 @@ pub trait ChannelGenerationInterface<T: Map + Clone + PartialEq + Send> {
     ///
     /// * `shipid` - Identifier of the Ship requesting its endpoint.
     ///
+    /// # Returns
+    ///
+    /// The communication endpoint assigned to `shipid`.
+    ///
     /// # Panics
     ///
     /// Panics if the specified Ship identifier does not exist
@@ -191,6 +220,10 @@ pub trait ChannelGenerationInterface<T: Map + Clone + PartialEq + Send> {
 
     /// Transfers ownership of the Cartographer communication endpoint
     /// to the caller.
+    ///
+    /// # Returns
+    ///
+    /// The Cartographer communication endpoint.
     ///
     /// # Panics
     ///

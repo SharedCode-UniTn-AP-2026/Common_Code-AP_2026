@@ -8,6 +8,25 @@ use super::cartographer::*;
 use super::ship::*;
 use crate::channels::channel_generation::*;
 
+/// # Generate all channel managers
+///
+/// Creates communication channels for the Admiralty, every Ship in
+/// [`ShipId::ALL`], and the Cartographer, then assigns each endpoint to its
+/// corresponding channel manager. This centralizes endpoint assignment and
+/// prevents channels from being left unassigned or assigned more than once.
+///
+/// # Arguments
+///
+/// * `channel_capacity` - Maximum number of messages that each communication
+///   channel can buffer.
+///
+/// # Returns
+///
+/// A tuple containing:
+///
+/// 1. The Admiralty channel manager.
+/// 2. A `BTreeMap` of Ship channel managers, indexed by [`ShipId`].
+/// 3. The Cartographer channel manager.
 pub fn generate_all_channel_managers<T: Map + Clone + PartialEq + Send>(
     channel_capacity: usize,
 ) -> (

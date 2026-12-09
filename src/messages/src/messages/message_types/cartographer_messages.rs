@@ -3,6 +3,10 @@ use views::{Event, SpectatorView};
 
 use crate::messages::info_types::Relayed;
 
+/// # Cartographer-to-Admiralty messages
+///
+/// Control messages sent by the Cartographer to the Admiralty.
+/// This message type implements [`Send`].
 #[derive(Debug, PartialEq, Clone)]
 pub enum CartographerToAdmiralty
 where
@@ -29,7 +33,9 @@ where
         deadline_ms: u32,
     },
 
-    /// Immediately expires the specified Ship's current turn, the Ship is treated as having submitted Action::Hold.
+    /// Immediately expires the specified Ship's current turn.
+    ///
+    /// The expired turn is treated as though the Ship submitted `Action::Hold`.
     ExpireTurn {
         /// Identifier of the Ship whose turn must expire.
         ship: ShipId,
@@ -39,6 +45,10 @@ where
     Dump,
 }
 
+/// # Admiralty-to-Cartographer messages
+///
+/// State reports sent by the Admiralty to the Cartographer.
+/// This message type implements [`Send`].
 #[derive(Debug, PartialEq)]
 pub enum AdmiraltyToCartographer
 where

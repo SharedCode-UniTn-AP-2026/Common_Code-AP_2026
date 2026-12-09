@@ -10,7 +10,19 @@ use crate::channels::channel_generation::*;
 use crate::channels::channel_management::*;
 
 impl<T: Map + Clone + PartialEq + Send> AdmiraltyChannelManager<T> {
-    /// Creates a new instance of AdmiraltyChannelManager.
+    /// Creates an Admiralty channel manager and takes the Admiralty endpoints from the generator.
+    ///
+    /// # Arguments
+    ///
+    /// * `channel_generator` - Generator that owns the communication endpoints.
+    ///
+    /// # Returns
+    ///
+    /// A channel manager configured with the generated Ship and Cartographer endpoints.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the Admiralty endpoints have already been taken from `channel_generator`.
     pub fn new(channel_generator: &mut ChannelGenerator<T>) -> Self {
         let admiralty_enpoints = channel_generator.get_admiralty_endpoints();
 
@@ -22,7 +34,17 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyChannelManager<T> {
         }
     }
 
-    /// Removes a ship from the BTreeMap of memorized (ShipId, AdmiraltyToShipChannel).
+    /// Removes a Ship and its open-round state from the channel manager.
+    ///
+    /// Removing an unknown Ship identifier has no effect.
+    ///
+    /// # Arguments
+    ///
+    /// * `ship_id` - Identifier of the Ship to remove.
+    ///
+    /// # Returns
+    ///
+    /// This method does not return a value.
     pub fn remove_ship(&mut self, ship_id: ShipId) {
         self.ship_channels.remove(&ship_id);
         self.open_rounds.remove(&ship_id);

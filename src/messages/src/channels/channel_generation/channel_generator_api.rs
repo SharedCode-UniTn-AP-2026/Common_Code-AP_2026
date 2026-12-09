@@ -26,6 +26,14 @@ use crate::{
 impl<T: Map + Clone + PartialEq + Send> ChannelGeneration<T> for ChannelGenerator<T> {
     /// Creates a bounded channel carrying messages from the Admiralty
     /// to a Ship.
+    ///
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages.
+    ///
+    /// # Returns
+    ///
+    /// The Admiralty-owned sender and Ship-owned receiver.
     fn generate_channels_admiralty_to_ship(
         channel_capacity: usize,
     ) -> (Sender<AdmiraltyToShip<T>>, Receiver<AdmiraltyToShip<T>>) {
@@ -34,6 +42,14 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGeneration<T> for ChannelGenerato
 
     /// Creates a bounded channel carrying messages from a Ship
     /// to the Admiralty.
+    ///
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages.
+    ///
+    /// # Returns
+    ///
+    /// The Ship-owned sender and Admiralty-owned receiver.
     fn generate_channels_ship_to_admiralty(
         channel_capacity: usize,
     ) -> (Sender<ShipToAdmiralty>, Receiver<ShipToAdmiralty>) {
@@ -42,6 +58,14 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGeneration<T> for ChannelGenerato
 
     /// Creates a bounded channel carrying messages from the Admiralty
     /// to the Cartographer.
+    ///
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages.
+    ///
+    /// # Returns
+    ///
+    /// The Admiralty-owned sender and Cartographer-owned receiver.
     fn generate_channels_admiralty_to_cartographer(
         channel_capacity: usize,
     ) -> (Sender<AdmiraltyToCartographer>, Receiver<AdmiraltyToCartographer>) {
@@ -50,6 +74,14 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGeneration<T> for ChannelGenerato
 
     /// Creates a bounded channel carrying messages from the Cartographer
     /// to the Admiralty.
+    ///
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages.
+    ///
+    /// # Returns
+    ///
+    /// The Cartographer-owned sender and Admiralty-owned receiver.
     fn generate_channels_cartographer_to_admiralty(
         channel_capacity: usize,
     ) -> (Sender<CartographerToAdmiralty>, Receiver<CartographerToAdmiralty>) {
@@ -104,6 +136,11 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGeneration<T> for ChannelGenerato
 
     /// Generates the bidirectional communication link between
     /// the Admiralty and the Cartographer.
+    ///
+    /// # Arguments
+    ///
+    /// * `channel_capacity` - Maximum number of buffered messages in each
+    ///   direction.
     ///
     /// # Returns
     ///
@@ -168,6 +205,11 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGenerationInterface<T> for Channe
     /// Transfers ownership of all Admiralty communication endpoints
     /// to the caller.
     ///
+    /// # Returns
+    ///
+    /// The endpoints owned by the Admiralty for communicating with every
+    /// generated Ship and the Cartographer.
+    ///
     /// # Panics
     ///
     /// Panics if the endpoints have already been assigned.
@@ -182,6 +224,14 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGenerationInterface<T> for Channe
 
     /// Transfers ownership of the communication endpoint associated
     /// with the specified Ship identifier.
+    ///
+    /// # Arguments
+    ///
+    /// * `shipid` - Identifier of the Ship whose endpoint is requested.
+    ///
+    /// # Returns
+    ///
+    /// The endpoint assigned to `shipid`.
     ///
     /// # Panics
     ///
@@ -201,6 +251,10 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGenerationInterface<T> for Channe
 
     /// Transfers ownership of the Cartographer communication endpoint
     /// to the caller.
+    ///
+    /// # Returns
+    ///
+    /// The Cartographer communication endpoint.
     ///
     /// # Panics
     ///

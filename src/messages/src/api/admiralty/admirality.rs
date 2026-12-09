@@ -12,73 +12,111 @@ use crate::messages::message_types::{
 pub use crate::channels::channel_management::CapacityManager;
 pub use crate::messages::communication_utils::CommsOutcome;
 
-/// Trait that the messaging system of the Admiralty has to implement in order to manage messages from/to the Ships and the Cartographer.
+/// Defines the Admiralty side of the messaging protocol.
+///
+/// Implementations manage direct Ship communication, submissions for open rounds,
+/// and communication with the Cartographer.
 pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
-    /// Sends a message to all ships.
+    /// Sends a message to all known Ships.
     ///
-    /// If a ship results "disconnected" it gets removed from the BTreeMap of memorized (ShipId, AdmiraltyToShipChannel).
+    /// A disconnected Ship is removed from the Admiralty's channel map.
     ///
-    /// Intended to be used for system messages like `Welcome` and `GameOver`
+    /// This is intended for protocol-wide messages such as `Welcome` and `GameOver`.
+    /// The Admiralty rejects a broadcast if the message cannot be cloned for all Ships.
     ///
-    /// Returns
-    /// - `CommsOutcome::Success(None)` : Message sent
-    /// - `CommsOutcome::NonExistent` : Message could not be sent because the message type is not clonable and could not be sent to all ships (_Allowed messages: `Welcome`, `GameOver`_)
+    /// # Arguments
+    ///
+    /// * `message` - The message to broadcast to every known Ship.
+    ///
+    /// # Returns
+    ///
+    /// * `CommsOutcome::Success(None)` when the broadcast completed.
+    /// * `CommsOutcome::NonExistent` when the message is not clonable or cannot be
+    ///   delivered to all Ships.
     fn broadcast_to_ship(&mut self, message: AdmiraltyToShip<T>) -> CommsOutcome<T>;
-    /// Sends a message to a ship.
+
+    /// Sends a message to one Ship.
     ///
-    /// If a ship results "disconnected" it gets removed from the BTreeMap of memorized (ShipId, AdmiraltyToShipChannel).
+    /// Sending `RoundOpen` also starts that Ship's submission deadline. A disconnected
+    /// Ship is removed from the Admiralty's channel map.
+    ///
+    /// # Arguments
+    ///
+    /// * `ship_id` - Identifier of the destination Ship.
+    /// * `message` - Message to send.
     ///
     /// # Returns
-    /// - `CommsOutcome::Success(None)` : Message sent
-    /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
-    /// - `CommsOutcome::NonExistent` : Message could not be sent because either the ShipId has never existed or the corresponding ship has been disconnected
+    ///
+    /// * `CommsOutcome::Success(None)` when the message was sent.
+    /// * `CommsOutcome::Full` when the destination channel has no available buffer slot.
+    /// * `CommsOutcome::NonExistent` when the Ship identifier is unknown or disconnected.
     fn send_to_ship(&mut self, ship_id: ShipId, message: AdmiraltyToShip<T>) -> CommsOutcome<AdmiraltyToShip<T>>;
-    /// Recieves the submission of a ship for its open round.
+
+    /// Receives a Ship's submission for its open round.
     ///
-    /// If a ship results "disconnected" it gets removed from the `BTreeMap` of memorized (`ShipId`, `AdmiraltyToShipChannel`).
+    /// Submissions for another round are discarded while the open-round deadline is active.
+    /// A disconnected Ship is removed from the Admiralty's channel map.
+    ///
+    /// # Arguments
+    ///
+    /// * `ship_id` - Identifier of the submitting Ship.
     ///
     /// # Returns
-    /// - `CommsOutcome::Success(message)` : First submission for the open round. One already queued when the deadline passes is still accepted
-    /// - `CommsOutcome::TimeOut` : The deadline has passed, or no round is open for this ship
-    /// - `CommsOutcome::NonExistent` : Message could not be recieved because either the `ShipId` has never existed or the corresponding ship has been disconnected.
+    ///
+    /// * `CommsOutcome::Success(Some(message))` for a submission matching the open round.
+    /// * `CommsOutcome::TimeOut` when the deadline passes or no round is open.
+    /// * `CommsOutcome::NonExistent` when the Ship identifier is unknown or disconnected.
     fn receive_from_ship(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty>;
 
-    /// Sends a message to the cartographer.
+    /// Sends a message to the Cartographer.
+    ///
+    /// # Arguments
+    ///
+    /// * `message` - Message to send.
     ///
     /// # Returns
-    /// - `CommsOutcome::Success(None)` : Message sent
-    /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
-    /// - `CommsOutcome::NonExistent` : The cartographer has disconnected
+    ///
+    /// * `CommsOutcome::Success(None)` when the message was sent.
+    /// * `CommsOutcome::Full` when the channel has no available buffer slot.
+    /// * `CommsOutcome::NonExistent` when the Cartographer is disconnected.
     fn send_to_cartographer(&mut self, message: AdmiraltyToCartographer) -> CommsOutcome<AdmiraltyToCartographer>;
 
-    /// Returns the next queued message from the cartographer waiting for a maximum of 50ms.
+    /// Attempts to receive the next queued Cartographer message, waiting at most 50 ms.
     ///
-    /// Intended to be called while the game is running.
+    /// This is intended for use while the game is running.
     ///
     /// # Returns
-    /// - `CommsOutcome::Success(Some(message))` : Message recieved
-    /// - `CommsOutcome::TimeOut` : No message is queued
-    /// - `CommsOutcome::NonExistent` : The cartographer has disconnected
+    ///
+    /// * `CommsOutcome::Success(Some(message))` when a message was received.
+    /// * `CommsOutcome::TimeOut` when no message arrived within 50 ms.
+    /// * `CommsOutcome::NonExistent` when the Cartographer has disconnected.
     fn try_receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty>;
-    /// Blocks until the cartographer sends a message.
+
+    /// Blocks until the Cartographer sends a message or disconnects.
     ///
     /// Intended to be called while the game is paused.
     ///
-    /// Periodically prints a message if the cartographer does not respond within 500ms, to indicate that it might be hanging.
+    /// If no message arrives within 500 ms, the implementation prints a warning and
+    /// continues waiting.
     ///
     /// # Returns
-    /// - `CommsOutcome::Success(Some(message))` : Message recieved
-    /// - `CommsOutcome::NonExistent` : The cartographer has disconnected, so the game should resume
+    ///
+    /// * `CommsOutcome::Success(Some(message))` when a message was received.
+    /// * `CommsOutcome::NonExistent` when the Cartographer disconnected; the game should resume.
     fn wait_receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty>;
 }
 
-/// Struct that manages the channels used by the Admiralty to communicate with the Ships and the Cartographer.
+/// # Admiralty channel manager
 ///
-/// Stores :
-/// - A BTreeMap that maps a ShipId to its respective channels that allow the Admiralty to communicate with that Ship.
-/// - A channel that allows the Admiralty to communicate with the Cartographer.
-/// - The round currently open for each Ship and its deadline.
-/// - The maximum capacity of the channels used for communication between the Admiralty and the Ships or the Cartographer.
+/// Manages the channels used by the Admiralty to communicate with Ships and
+/// the Cartographer.
+///
+/// Stores:
+///
+/// - A [`BTreeMap`] from each [`ShipId`] to that Ship's communication channel.
+/// - The communication channel for the Cartographer.
+/// - Each Ship's currently open round and its submission deadline.
+/// - The maximum buffer capacity of the communication channels.
 pub struct AdmiraltyChannelManager<T: Map + Clone + PartialEq + Send> {
     /// A BTreeMap that maps a ShipId to its respective channels that allow the Admiralty to communicate with that Ship.
     pub(super) ship_channels: BTreeMap<ShipId, AdmiraltyToShipChannel<T>>,

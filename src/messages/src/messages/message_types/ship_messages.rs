@@ -4,6 +4,13 @@ use views::{Event, Rejection, ShipView};
 
 use crate::messages::info_types::{Action, Delivered, EndReason, Letter, Outcome};
 
+/// # Ship-to-Admiralty messages
+///
+/// Messages sent by a Ship to the Admiralty as part of the communication
+/// protocol.
+///
+/// A Ship submits its action and outgoing letters through [`ShipToAdmiralty::Submit`].
+/// This message type implements [`Send`].
 #[derive(Debug, PartialEq, Clone)]
 pub enum ShipToAdmiralty
 where
@@ -25,12 +32,21 @@ where
     },
 }
 
+/// # Admiralty-to-Ship messages
+///
+/// Messages sent by the Admiralty to a Ship during initialization, turn
+/// processing, and game completion.
+///
+/// The map type `T` must implement [`Map`], [`Clone`], [`PartialEq`], and [`Send`].
+/// This message type implements [`Send`].
 #[derive(Debug, PartialEq)]
 pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Send>
 where
     Self: Send,
 {
-    /// Initializes a Ship before the first round begins, this is always the first message received by a Ship.
+    /// Initializes a Ship before the first round begins.
+    ///
+    /// This is always the first message received by a Ship.
     Welcome {
         /// Unique identifier assigned to the receiving Ship.
         ship: ShipId,
@@ -40,11 +56,15 @@ where
 
         /// Game parameters defining the numerical rules.
         params: Params,
+        /// Map of the game world.
         map: T,
+        /// Seed used to generate the weather for the game.
         weather_seed: Seed,
     },
 
-    /// Notifies a Ship that a new round has started.
+    /// Opens a round for a Ship.
+    ///
+    /// The deadline is measured from the time this message is sent or received.
     RoundOpen {
         /// Number of the newly opened round.
         round: Round,
@@ -60,6 +80,8 @@ where
     },
 
     /// Reports the results of a completed round.
+    ///
+    /// The included view, events, letters, and rejection apply only to this recipient.
     RoundResult {
         /// Number of the completed round.
         round: Round,
@@ -77,7 +99,9 @@ where
         rejected: Rejection,
     },
 
-    /// Notifies a Ship that its participation in the game has ended, the Ship must terminate its execution after receiving it.
+    /// Notifies a Ship that its participation in the game has ended.
+    ///
+    /// After receiving this message, the Ship must terminate its execution.
     GameOver {
         /// Round in which the Ship's participation ended.
         round: Round,
@@ -91,6 +115,25 @@ where
 }
 
 impl<T: Map + Clone + PartialEq + Send + Send> AdmiraltyToShip<T> {
+    /// Attempts to clone this message for delivery to another recipient.
+    ///
+    /// System messages such as [`AdmiraltyToShip::Welcome`] and
+    /// [`AdmiraltyToShip::GameOver`] can be cloned for broadcast. Messages
+    /// intended for an individual Ship are not cloned.
+    ///
+    /// # Arguments
+    ///
+    /// * `self` - The message whose clone is requested.
+    ///
+    /// # Returns
+    ///
+    /// `Some` containing a clone for cloneable messages, or `None` when the
+    /// message must not be duplicated.
+    ///
+    /// # Type Parameters
+    ///
+    /// `T` is the map type carried by [`AdmiraltyToShip::Welcome`]. It must
+    /// implement [`Map`], [`Clone`], [`PartialEq`], and [`Send`].
     pub fn try_clone(&self) -> Option<AdmiraltyToShip<T>> {
         match self {
             AdmiraltyToShip::Welcome {
