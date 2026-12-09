@@ -8,7 +8,6 @@ use crate::channels::channel_generation::*;
 
 pub fn generate_all_channel_managers<T: Map + Clone + PartialEq + Eq>(
     channel_capacity: usize,
-    channel_deadline: u64,
 ) -> (
     AdmiraltyChannelManager<T>,
     Vec<ShipChannelManager<T>>,
@@ -16,8 +15,7 @@ pub fn generate_all_channel_managers<T: Map + Clone + PartialEq + Eq>(
 ) {
     let ship_ids = ShipId::ALL;
 
-    let mut channel_generator =
-        ChannelGenerator::<T>::generate_channels(ship_ids.into_iter().clone(), channel_capacity, channel_deadline);
+    let mut channel_generator = ChannelGenerator::<T>::generate_channels(ship_ids.into_iter(), channel_capacity);
 
     let admiralty_channel_manager = AdmiraltyChannelManager::new(&mut channel_generator);
     let mut ship_channel_managers: Vec<ShipChannelManager<T>> = Vec::new();
