@@ -1,9 +1,10 @@
-use super::{GenError, Outcome};
-use geometry::{Cell, Map};
-use messages::messages::info_types::Action;
-use shared::{IslandId, Params, Rejection, Report, Round, Seed, ShipId};
+use super::{Action, GenError, Outcome};
+use clues::Clue;
+use geometry::Map;
+// use messages::messages::info_types::Action;
+use shared::{Params, Round, Seed, ShipId};
 use std::fmt::Debug;
-use views::{Rejection, ShipView, SpectatorView};
+use views::{Rejection, Report, ShipView, SpectatorView};
 
 /// Trait for [`Chart`]
 pub trait Chart: Sized {

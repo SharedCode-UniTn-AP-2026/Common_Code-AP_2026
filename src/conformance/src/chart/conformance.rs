@@ -400,7 +400,7 @@ pub fn generr_solvable<C: Chart>() {
 ///
 /// # Panics
 ///
-/// Panics if after 10_000 retires generation still fails
+/// Panics if after `10_000` retires generation still fails
 pub fn generate_ok<C: Chart>() {
     let mut rng = rand::rng();
 

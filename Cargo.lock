@@ -15,13 +15,13 @@ dependencies = [
 name = "ap-2026-common-code"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-clues 0.1.0",
+ "ap-2026-common-code-clues",
  "ap-2026-common-code-conformance",
- "ap-2026-common-code-geometry 0.1.0",
+ "ap-2026-common-code-geometry",
  "ap-2026-common-code-islandtrait",
  "ap-2026-common-code-logging",
- "ap-2026-common-code-messages 0.1.0",
- "ap-2026-common-code-shared 0.1.0",
+ "ap-2026-common-code-messages",
+ "ap-2026-common-code-shared",
  "ap-2026-common-code-shiptrait",
  "ap-2026-common-code-views",
  "ap-2026-common-code-wind",
@@ -31,24 +31,17 @@ dependencies = [
 name = "ap-2026-common-code-clues"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-geometry 0.1.0",
-]
-
-[[package]]
-name = "ap-2026-common-code-clues"
-version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib#be386c635e9d89094a2cda6243b7d1e08d2cfa3a"
-dependencies = [
- "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
+ "ap-2026-common-code-geometry",
 ]
 
 [[package]]
 name = "ap-2026-common-code-conformance"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-geometry 0.1.0",
- "ap-2026-common-code-messages 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
- "ap-2026-common-code-shared 0.1.0",
+ "ap-2026-common-code-clues",
+ "ap-2026-common-code-geometry",
+ "ap-2026-common-code-messages",
+ "ap-2026-common-code-shared",
  "ap-2026-common-code-views",
  "rand",
  "thiserror",
@@ -58,17 +51,8 @@ dependencies = [
 name = "ap-2026-common-code-geometry"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-shared 0.1.0",
+ "ap-2026-common-code-shared",
  "proptest",
- "thiserror",
-]
-
-[[package]]
-name = "ap-2026-common-code-geometry"
-version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib#be386c635e9d89094a2cda6243b7d1e08d2cfa3a"
-dependencies = [
- "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
  "thiserror",
 ]
 
@@ -76,8 +60,8 @@ dependencies = [
 name = "ap-2026-common-code-islandtrait"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-clues 0.1.0",
- "ap-2026-common-code-shared 0.1.0",
+ "ap-2026-common-code-clues",
+ "ap-2026-common-code-shared",
 ]
 
 [[package]]
@@ -94,24 +78,8 @@ name = "ap-2026-common-code-messages"
 version = "0.1.0"
 
 [[package]]
-name = "ap-2026-common-code-messages"
-version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib#be386c635e9d89094a2cda6243b7d1e08d2cfa3a"
-dependencies = [
- "ap-2026-common-code-clues 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
- "ap-2026-common-code-geometry 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
- "ap-2026-common-code-shared 0.1.0 (git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib)",
- "crossbeam-channel",
-]
-
-[[package]]
 name = "ap-2026-common-code-shared"
 version = "0.1.0"
-
-[[package]]
-name = "ap-2026-common-code-shared"
-version = "0.1.0"
-source = "git+https://github.com/SharedCode-UniTn-AP-2026/Common_Code-AP_2026.git?branch=messages-channel-lib#be386c635e9d89094a2cda6243b7d1e08d2cfa3a"
 
 [[package]]
 name = "ap-2026-common-code-shiptrait"
@@ -131,8 +99,8 @@ dependencies = [
 name = "ap-2026-common-code-wind"
 version = "0.1.0"
 dependencies = [
- "ap-2026-common-code-geometry 0.1.0",
- "ap-2026-common-code-shared 0.1.0",
+ "ap-2026-common-code-geometry",
+ "ap-2026-common-code-shared",
  "rand",
 ]
 
@@ -188,7 +156,7 @@ dependencies = [
  "proc-macro-crate",
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -234,21 +202,6 @@ checksum = "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566"
 dependencies = [
  "libc",
 ]
-
-[[package]]
-name = "crossbeam-channel"
-version = "0.5.17"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "98b0cc327b5bc766e7fda9c9260cc0fa81b43a8e240440422dff70788e3f9ef1"
-dependencies = [
- "crossbeam-utils",
-]
-
-[[package]]
-name = "crossbeam-utils"
-version = "0.8.23"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
 name = "equivalent"
@@ -535,7 +488,7 @@ checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -618,7 +571,7 @@ checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.9",
+ "syn 3.0.10",
 ]
 
 [[package]]

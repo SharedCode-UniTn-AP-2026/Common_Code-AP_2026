@@ -1,4 +1,4 @@
-//! # Confomrance suite
+//! # Conformance suite
 //!
 //! Various traits and tests tied to the conformance suite
 #![deny(unsafe_code)]
