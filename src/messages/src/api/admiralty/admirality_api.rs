@@ -159,11 +159,11 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
             Err(TryRecvError::Disconnected) => {
                 panic!("Channel from cartographer is disconnected. This should never happen.");
             }
-            Err(TryRecvError::Empty) => match self.cartographer_channel.rx.recv_timeout(Duration::from_secs(10)) {
+            Err(TryRecvError::Empty) => match self.cartographer_channel.rx.recv_timeout(Duration::from_millis(500)) {
                 Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(RecvTimeoutError::Timeout) => {
                     println!(
-                        "Message from cartographer was not received within 10s. This can mean the cartographer is hanging"
+                        "Message from cartographer was not received within 500ms. This can mean the cartographer is hanging"
                     );
                     CommsOutcome::TimeOut
                 }

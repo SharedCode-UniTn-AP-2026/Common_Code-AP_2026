@@ -30,11 +30,11 @@ impl CartographerMessageManager for CartographerChannelManager {
             Err(TryRecvError::Disconnected) => {
                 panic!("Channel from admiralty is disconnected. This should never happen.");
             }
-            Err(TryRecvError::Empty) => match self.admiralty_channel.rx.recv_timeout(Duration::from_secs(10)) {
+            Err(TryRecvError::Empty) => match self.admiralty_channel.rx.recv_timeout(Duration::from_millis(500)) {
                 Ok(message) => CommsOutcome::Success(Some(message)),
                 Err(RecvTimeoutError::Timeout) => {
                     println!(
-                        "Message from admiralty was not received within 10s. This can mean the admiralty is hanging."
+                        "Message from admiralty was not received within 500ms. This can mean the admiralty is hanging."
                     );
                     CommsOutcome::TimeOut
                 }
