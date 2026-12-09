@@ -19,19 +19,24 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
     fn broadcast_to_ship(&mut self, message: AdmiraltyToShip<T>) {
         let mut disconneted_ships: Vec<ShipId> = vec![];
         for (id, channel) in &self.ship_channels {
-            match channel.tx.try_send(message.clone()) {
-                Ok(_) => {}
-                Err(e) => match e {
-                    TrySendError::Full(_) => {
-                        //Change to logging
-                        println!("Channel to ship {:?} is full. Message dropped.", id);
-                    }
-                    TrySendError::Disconnected(_) => {
-                        println!("Channel to ship {:?} is disconnected.", id);
-                        // Remove the ship from the channel organizer if the channel is disconnected
-                        disconneted_ships.push(*id);
-                    }
-                },
+            if let Some(message_clone) = message.try_clone() {
+                match channel.tx.try_send(message_clone) {
+                    Ok(_) => {}
+                    Err(e) => match e {
+                        TrySendError::Full(_) => {
+                            //Change to logging
+                            println!("Channel to ship {:?} is full. Message dropped.", id);
+                        }
+                        TrySendError::Disconnected(_) => {
+                            println!("Channel to ship {:?} is disconnected.", id);
+                            // Remove the ship from the channel organizer if the channel is disconnected
+                            disconneted_ships.push(*id);
+                        }
+                    },
+                }
+            } else {
+                println!("Failed to clone message for ship {:?}. Message dropped.", id);
+                return;
             }
         }
         for id in disconneted_ships {
