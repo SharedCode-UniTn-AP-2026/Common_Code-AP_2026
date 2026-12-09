@@ -157,7 +157,6 @@ impl<T: Map + Clone + PartialEq + Send + Send> AdmiraltyToShip<T> {
             }
             AdmiraltyToShip::RoundResult {
                 round: _round,
-                view: _view,
                 events: _events,
                 inbox: _inbox,
                 rejected: _rejected,
