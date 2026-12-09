@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, fmt::Debug};
 
 use ap_2026_common_code_messages::harness_prelude::*;
 use geometry::{Cell, DefaultMap};
-use shared::{ShipId, TurnMode, TurnToken};
+use shared::{Round, ShipId, TurnMode, TurnToken};
 use views::{EntityId, KeyedSource, ShipStatus, ShipView, SpectatorView};
 
 #[derive(Debug)]
@@ -53,6 +53,7 @@ pub fn new_spectatorview() -> SpectatorView {
     }
 }
 
+#[allow(dead_code)]
 pub fn new_shipview() -> ShipView {
     ShipView {
         ship_position: Box::new(ArraySource::new([Some(Cell { q: 1, r: 0 }), Some(Cell { q: 0, r: 1 })])),
@@ -66,6 +67,7 @@ pub fn new_shipview() -> ShipView {
     }
 }
 
+#[allow(dead_code)]
 pub fn new_admiralty_to_ship() -> AdmiraltyToShip<DefaultMap> {
     AdmiraltyToShip::GameOver {
         round: 1,
@@ -77,6 +79,7 @@ pub fn new_admiralty_to_ship() -> AdmiraltyToShip<DefaultMap> {
     }
 }
 
+#[allow(dead_code)]
 pub fn new_admiralty_to_ship_unclonable() -> AdmiraltyToShip<DefaultMap> {
     AdmiraltyToShip::RoundOpen {
         round: 1,
@@ -86,28 +89,11 @@ pub fn new_admiralty_to_ship_unclonable() -> AdmiraltyToShip<DefaultMap> {
     }
 }
 
+#[allow(dead_code)]
 pub fn new_ship_to_admiralty() -> ShipToAdmiralty {
     ShipToAdmiralty::Submit {
         round: 1,
         token: TurnToken::new(1),
-        action: Action::Hold,
-        outbox: vec![],
-    }
-}
-
-pub fn round_open(round: Round, deadline_ms: u32) -> AdmiraltyToShip<DefaultMap> {
-    AdmiraltyToShip::RoundOpen {
-        round,
-        deadline_ms,
-        view: TODO,
-        token: TurnToken::new(u64::from(round)),
-    }
-}
-
-pub fn submit(round: Round, nonce: u64) -> ShipToAdmiralty {
-    ShipToAdmiralty::Submit {
-        round,
-        token: TurnToken::new(nonce),
         action: Action::Hold,
         outbox: vec![],
     }
@@ -137,3 +123,23 @@ pub fn assert_send<T: Send>() {}
 
 #[allow(dead_code)]
 pub fn assert_sync<T: Sync>() {}
+
+#[allow(dead_code)]
+pub fn round_open(round: Round, deadline_ms: u32) -> AdmiraltyToShip<DefaultMap> {
+    AdmiraltyToShip::RoundOpen {
+        round,
+        deadline_ms,
+        view: new_shipview(),
+        token: TurnToken::new(u64::from(round)),
+    }
+}
+
+#[allow(dead_code)]
+pub fn submit(round: Round, nonce: u64) -> ShipToAdmiralty {
+    ShipToAdmiralty::Submit {
+        round,
+        token: TurnToken::new(nonce),
+        action: Action::Hold,
+        outbox: vec![],
+    }
+}

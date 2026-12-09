@@ -3,15 +3,19 @@ use geometry::DefaultMap;
 mod common;
 use common::new_ship_to_admiralty;
 
+use crate::common::{round_open, submit};
+
 /// Tests the communication flow Ship -> Admiralty.
 ///
 /// Verifies that messages sent from the Ship to the Admiralty are **CORRECTLY RECIEVED** and match the expected content.
 #[test]
 fn comms_admiralty() {
-    let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(10, 100);
+    let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(10);
 
     for (shipid, channel) in ships.iter() {
-        match channel.send_to_admiralty(new_ship_to_admiralty()) {
+        adm.send_to_ship(*shipid, round_open(1, 1000));
+
+        match channel.send_to_admiralty(submit(1, 1)) {
             CommsOutcome::Success(_) => {}
             CommsOutcome::Full => panic!("SHP->ADM FULL, message could not be sent."),
             CommsOutcome::TimeOut => panic!("SHP->ADM TIMEOUT, message could not be sent."),
@@ -19,7 +23,7 @@ fn comms_admiralty() {
         }
         match adm.receive_from_ship(*shipid) {
             CommsOutcome::Success(rec) => match rec {
-                Some(data) => assert_eq!(new_ship_to_admiralty(), data),
+                Some(data) => assert_eq!(submit(1, 1), data),
                 None => panic!("SHP->ADM SUCCESS, but message is None."),
             },
             CommsOutcome::Full => panic!("SHP->ADM FULL, message could not be recv."),
@@ -34,7 +38,7 @@ fn comms_admiralty() {
 /// Verifies that the Ship correctly panics if the Admiralty results **DISCONNECTED OR NON-EXISTENT**
 #[test]
 fn comms_admiralty_disconnected() {
-    let (_, ships, _) = generate_all_channel_managers::<DefaultMap>(10, 100);
+    let (_, ships, _) = generate_all_channel_managers::<DefaultMap>(10);
 
     for (_, channel) in ships.iter() {
         match channel.send_to_admiralty(new_ship_to_admiralty()) {
@@ -54,10 +58,11 @@ fn comms_admiralty_disconnected() {
 #[test]
 fn comms_admiralty_full() {
     #[allow(unused_variables)]
-    let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(1, 100);
+    let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(1);
 
-    for (_, channel) in ships.iter() {
-        match channel.send_to_admiralty(new_ship_to_admiralty()) {
+    for (shipid, channel) in ships.iter() {
+        adm.send_to_ship(*shipid, round_open(1, 1000));
+        match channel.send_to_admiralty(submit(1, 1)) {
             CommsOutcome::Success(_) => {}
             CommsOutcome::Full => panic!("SHP->ADM FULL, message could not be sent."),
             CommsOutcome::TimeOut => panic!("SHP->ADM TIMEOUT, message could not be sent."),
@@ -66,7 +71,7 @@ fn comms_admiralty_full() {
     }
 
     for (_, channel) in ships.iter() {
-        match channel.send_to_admiralty(new_ship_to_admiralty()) {
+        match channel.send_to_admiralty(submit(2, 2)) {
             CommsOutcome::Success(_) => {
                 panic!("SHP->ADM SUCCESS, should have failed because admiralty channel is full.")
             }
@@ -85,31 +90,12 @@ fn comms_admiralty_full() {
         }
     }
 
-    for (_, channel) in ships.iter() {
-        match channel.send_to_admiralty(new_ship_to_admiralty()) {
+    for (shipid, channel) in ships.iter() {
+        adm.send_to_ship(*shipid, round_open(2, 1000));
+        match channel.send_to_admiralty(submit(2, 2)) {
             CommsOutcome::Success(_) => {}
             CommsOutcome::Full => panic!("SHP->ADM FULL, message could not be sent."),
             CommsOutcome::TimeOut => panic!("SHP->ADM TIMEOUT, message could not be sent."),
-            CommsOutcome::NonExistent => panic!("SHP->ADM NONEXISTENT, message could not be sent."),
-        }
-    }
-}
-
-/// Tests the communication flow Ship -> Admiralty.
-///
-/// Verifies that the Ship correctly handles the Admiralty channel **HANGING OR NOT RESPONDING**.
-#[test]
-fn comms_admiralty_hangs() {
-    #[allow(unused_variables)]
-    let (adm, ships, _) = generate_all_channel_managers::<DefaultMap>(10, 100);
-
-    for (_, channel) in ships.iter() {
-        match channel.receive_from_admiralty() {
-            CommsOutcome::Success(_) => {
-                panic!("SHP->ADM SUCCESS, should have hanged here but somehow the result is a success.")
-            }
-            CommsOutcome::Full => panic!("SHP->ADM FULL, message could not be sent."),
-            CommsOutcome::TimeOut => {}
             CommsOutcome::NonExistent => panic!("SHP->ADM NONEXISTENT, message could not be sent."),
         }
     }

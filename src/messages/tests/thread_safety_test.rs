@@ -5,7 +5,7 @@ mod common;
 use geometry::DefaultMap;
 use shared::ShipId;
 
-use crate::common::{assert_send, new_admiralty_to_cartographer, new_admiralty_to_ship, new_cartographer_to_admiralty, new_ship_to_admiralty};
+use crate::common::{assert_send, new_admiralty_to_cartographer, new_cartographer_to_admiralty, round_open, submit};
 
 #[test]
 fn assert_thread_safety() {
@@ -20,51 +20,39 @@ fn assert_thread_safety() {
 /// Verifies that messages sent from the Admiralty to the Ships are **CORRECTLY RECIEVED** and match the expected content.
 #[test]
 fn simulate_multithreaded_communication_ship() {
-    let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(10, 100);
+    let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(10);
 
     let mut threads = vec![];
 
-    for (_, channel) in ships.into_iter() {
+    for (shipid, channel) in ships.into_iter() {
+        adm.send_to_ship(shipid, round_open(1, 50));
         let ship_thread = thread::spawn(move || {
-            match channel.send_to_admiralty(new_ship_to_admiralty()) {
+            match channel.receive_from_admiralty() {
+                CommsOutcome::Success(rec) => match rec {
+                    Some(data) => {
+                        assert_eq!(round_open(1, 50), data);
+                    }
+                    None => panic!("ADM->SHP SUCCESS, but message is None."),
+                },
+                CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be recv."),
+                CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be recv."),
+                CommsOutcome::NonExistent => panic!("ADM->SHP NONEXISTENT, message could not be recv."),
+            }
+            match channel.send_to_admiralty(submit(1, 1)) {
                 CommsOutcome::Success(_) => {}
                 CommsOutcome::Full => panic!("SHP->ADM FULL, message could not be sent."),
                 CommsOutcome::TimeOut => panic!("SHP->ADM TIMEOUT, message could not be sent."),
                 CommsOutcome::NonExistent => panic!("SHP->ADM NONEXISTENT, message could not be sent."),
             };
-            let mut flag = 0;
-            while flag < 5 {
-                match channel.receive_from_admiralty() {
-                    CommsOutcome::Success(rec) => match rec {
-                        Some(data) => {
-                            assert_eq!(new_admiralty_to_ship(), data);
-                            return;
-                        }
-                        None => panic!("ADM->SHP SUCCESS, but message is None."),
-                    },
-                    CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be recv."),
-                    CommsOutcome::TimeOut => {
-                        flag += 1;
-                    }
-                    CommsOutcome::NonExistent => panic!("ADM->SHP NONEXISTENT, message could not be recv."),
-                }
-            }
-            panic!("No message received from ADM after 5 attempts.");
         });
 
         threads.push(ship_thread);
     }
 
     for shipid in ShipId::ALL.into_iter() {
-        match adm.send_to_ship(shipid, new_admiralty_to_ship()) {
-            CommsOutcome::Success(_) => {}
-            CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be sent."),
-            CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be sent."),
-            CommsOutcome::NonExistent => panic!("ADM->SHP NONEXISTENT, message could not be sent."),
-        }
         match adm.receive_from_ship(shipid) {
             CommsOutcome::Success(rec) => match rec {
-                Some(data) => assert_eq!(new_ship_to_admiralty(), data),
+                Some(data) => assert_eq!(submit(1, 1), data),
                 None => panic!("SHP->ADM SUCCESS, but message is None."),
             },
             CommsOutcome::Full => panic!("SHP->ADM FULL, message could not be recv."),
@@ -78,13 +66,12 @@ fn simulate_multithreaded_communication_ship() {
     }
 }
 
-
 /// Tests that simulates a multithreaded comunication between the Cartographer and the Admiralty.
 ///
 /// Verifies that messages sent from the Cartographer to the Admiralty are **CORRECTLY RECIEVED** and match the expected content.
 #[test]
 fn simulate_multithreaded_communication_cartographer() {
-    let (mut adm, _, cht) = generate_all_channel_managers::<DefaultMap>(10, 100);
+    let (mut adm, _, cht) = generate_all_channel_managers::<DefaultMap>(10);
 
     let cartographer_thread = thread::spawn(move || {
         match cht.send_to_admiralty(new_cartographer_to_admiralty()) {
@@ -95,7 +82,7 @@ fn simulate_multithreaded_communication_cartographer() {
         }
         let mut flag = 0;
         while flag < 5 {
-            match cht.receive_from_admiralty() {
+            match cht.try_receive_from_admiralty() {
                 CommsOutcome::Success(rec) => match rec {
                     Some(data) => {
                         assert_eq!(new_admiralty_to_cartographer(), data);
@@ -119,7 +106,7 @@ fn simulate_multithreaded_communication_cartographer() {
         CommsOutcome::TimeOut => panic!("ADM->CHT TIMEOUT, message could not be sent."),
         CommsOutcome::NonExistent => panic!("ADM->CHT NONEXISTENT, message could not be sent."),
     }
-    match adm.receive_from_cartographer() {
+    match adm.try_receive_from_cartographer() {
         CommsOutcome::Success(rec) => match rec {
             Some(data) => assert_eq!(new_cartographer_to_admiralty(), data),
             None => panic!("CHT->ADM SUCCESS, but message is None."),
