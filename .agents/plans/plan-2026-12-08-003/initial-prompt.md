@@ -1,0 +1,1 @@
+Ok I wrote the tests you suggested me, and now I require you to help me fix view_test.rs, as I don't even understand what your plan was with those functions. Do not modify the file, just list the full list of changes you'd do here. You should also review all the other test files present in this crate and check for big problems. Remember to follow AGENTS.md in the top folder
