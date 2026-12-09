@@ -11,3 +11,4 @@ crossbeam-channel = "0.5"
 shared.workspace = true
 geometry.workspace = true
 clues.workspace = true
+views.workspace = true
