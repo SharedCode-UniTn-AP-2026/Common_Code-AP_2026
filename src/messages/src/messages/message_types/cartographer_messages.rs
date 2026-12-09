@@ -1,9 +1,13 @@
 use shared::*;
+use views::{Event, SpectatorView};
 
-use crate::messages::info_types::{Event, Relayed};
+use crate::messages::info_types::Relayed;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CartographerToAdmiralty {
+#[derive(Debug, PartialEq, Clone)]
+pub enum CartographerToAdmiralty
+where
+    Self: Send,
+{
     /// Pauses game execution.
     Pause,
 
@@ -35,8 +39,11 @@ pub enum CartographerToAdmiralty {
     Dump,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AdmiraltyToCartographer {
+#[derive(Debug, PartialEq)]
+pub enum AdmiraltyToCartographer
+where
+    Self: Send,
+{
     /// Reports the complete game state and events for a round.
     State {
         /// Round number associated with the reported state.

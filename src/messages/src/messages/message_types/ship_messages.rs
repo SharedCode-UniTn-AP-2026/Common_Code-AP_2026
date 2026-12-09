@@ -1,10 +1,14 @@
 use geometry::Map;
 use shared::*;
+use views::{Event, Rejection, ShipView};
 
-use crate::messages::info_types::{Action, Delivered, EndReason, Event, Letter, Outcome, Rejection};
+use crate::messages::info_types::{Action, Delivered, EndReason, Letter, Outcome};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ShipToAdmiralty {
+#[derive(Debug, PartialEq, Clone)]
+pub enum ShipToAdmiralty
+where
+    Self: Send,
+{
     /// Submits the Ship's action and outgoing letters for the current round.
     Submit {
         /// Round number for which the submission is intended.
@@ -21,34 +25,11 @@ pub enum ShipToAdmiralty {
     },
 }
 
-impl ShipToAdmiralty {
-    pub fn check_letter_validity(&self) -> Option<Rejection> {
-        match self {
-            ShipToAdmiralty::Submit {
-                token: _token,
-                round: _round,
-                action: _action,
-                outbox,
-            } => {
-                if outbox.len() > 3 {
-                    return Some(Rejection::TooMuchMail);
-                }
-                for letter in outbox {
-                    if letter.clues.len() > 4 {
-                        return Some(Rejection::TooManyClues);
-                    }
-                    if letter.text.len() > 256 {
-                        return Some(Rejection::TooManyChars);
-                    }
-                }
-                None
-            }
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Eq> {
+#[derive(Debug, PartialEq)]
+pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Send>
+where
+    Self: Send,
+{
     /// Initializes a Ship before the first round begins, this is always the first message received by a Ship.
     Welcome {
         /// Unique identifier assigned to the receiving Ship.
@@ -107,4 +88,48 @@ pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Eq> {
         /// Final game outcome, if available.
         outcome: Option<Outcome>,
     },
+}
+
+impl<T: Map + Clone + PartialEq + Send + Send> AdmiraltyToShip<T> {
+    pub fn try_clone(&self) -> Option<AdmiraltyToShip<T>> {
+        match self {
+            AdmiraltyToShip::Welcome {
+                ship,
+                roster,
+                params,
+                map,
+                weather_seed,
+            } => Some(AdmiraltyToShip::Welcome {
+                ship: *ship,
+                roster: roster.clone(),
+                params: *params,
+                map: map.clone(),
+                weather_seed: *weather_seed,
+            }),
+            AdmiraltyToShip::RoundOpen {
+                round: _round,
+                deadline_ms: _deadline_ms,
+                view: _view,
+                token: _token,
+            } => {
+                println!("RoundOpen should NOT be cloned");
+                None
+            }
+            AdmiraltyToShip::RoundResult {
+                round: _round,
+                view: _view,
+                events: _events,
+                inbox: _inbox,
+                rejected: _rejected,
+            } => {
+                println!("RoundResult should NOT be cloned");
+                None
+            }
+            AdmiraltyToShip::GameOver { round, reason, outcome } => Some(AdmiraltyToShip::GameOver {
+                round: *round,
+                reason: *reason,
+                outcome: outcome.clone(),
+            }),
+        }
+    }
 }
