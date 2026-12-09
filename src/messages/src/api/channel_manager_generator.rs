@@ -11,7 +11,7 @@ pub fn generate_all_channel_managers<T: Map + Clone + PartialEq + Eq>(
     channel_deadline: u64,
 ) -> (
     AdmiraltyChannelManager<T>,
-    Vec<ShipChannelManager<T>>,
+    BTreeMap<ShipId, ShipChannelManager<T>>,
     CartographerChannelManager,
 ) {
     let ship_ids = ShipId::ALL;
@@ -20,11 +20,11 @@ pub fn generate_all_channel_managers<T: Map + Clone + PartialEq + Eq>(
         ChannelGenerator::<T>::generate_channels(ship_ids.into_iter().clone(), channel_capacity, channel_deadline);
 
     let admiralty_channel_manager = AdmiraltyChannelManager::new(&mut channel_generator);
-    let mut ship_channel_managers: Vec<ShipChannelManager<T>> = Vec::new();
+    let mut ship_channel_managers: BTreeMap<ShipId, ShipChannelManager<T>> = BTreeMap::new();
 
     for ship_id in ship_ids {
         let ship_channel_manager = ShipChannelManager::new(&mut channel_generator, ship_id);
-        ship_channel_managers.push(ship_channel_manager);
+        ship_channel_managers.insert(ship_id, ship_channel_manager);
     }
 
     let cartographer_channel_manager = CartographerChannelManager::new(&mut channel_generator);
