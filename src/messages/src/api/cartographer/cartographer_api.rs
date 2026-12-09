@@ -13,13 +13,14 @@ use crate::{
 impl CartographerMessageManager for CartographerChannelManager {
     fn send_to_admiralty(&self, message: CartographerToAdmiralty) -> CommsOutcome<CartographerToAdmiralty> {
         match self.admiralty_channel.tx.try_send(message) {
-            Ok(_) => CommsOutcome::Success(None),
+            Ok(()) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
                 println!("Channel to admiralty is full. Message dropped.");
                 CommsOutcome::Full
             }
             Err(TrySendError::Disconnected(_)) => {
-                panic!("Channel to admiralty is disconnected. This should never happen.");
+                println!("Channel to admiralty is disconnected.");
+                CommsOutcome::NonExistent
             }
         }
     }
@@ -28,7 +29,8 @@ impl CartographerMessageManager for CartographerChannelManager {
         match self.admiralty_channel.rx.try_recv() {
             Ok(message) => CommsOutcome::Success(Some(message)),
             Err(TryRecvError::Disconnected) => {
-                panic!("Channel from admiralty is disconnected. This should never happen.");
+                println!("Channel from admiralty is disconnected.");
+                CommsOutcome::NonExistent
             }
             Err(TryRecvError::Empty) => match self.admiralty_channel.rx.recv_timeout(Duration::from_secs(10)) {
                 Ok(message) => CommsOutcome::Success(Some(message)),
@@ -39,7 +41,8 @@ impl CartographerMessageManager for CartographerChannelManager {
                     CommsOutcome::TimeOut
                 }
                 Err(RecvTimeoutError::Disconnected) => {
-                    panic!("Channel from admiralty is disconnected. This should never happen.");
+                    println!("Channel from admiralty is disconnected.");
+                    CommsOutcome::NonExistent
                 }
             },
         }

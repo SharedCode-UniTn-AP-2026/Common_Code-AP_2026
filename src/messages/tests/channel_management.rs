@@ -5,7 +5,7 @@ use shared::ShipId;
 #[test]
 fn channel_generation() {
     let ship_ids = ShipId::ALL;
-    let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10, 100);
+    let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10);
 
     #[allow(unused_variables)]
     let adm = AdmiraltyChannelManager::new(&mut chn_generator);
@@ -19,19 +19,16 @@ fn channel_generation() {
 
 #[test]
 fn channel_management() {
-    let (mut adm, _, _) = generate_all_channel_managers::<DefaultMap>(10, 100);
+    let (adm, _, _) = generate_all_channel_managers::<DefaultMap>(10);
 
     assert_eq!(adm.get_channel_capacity(), 10);
-    assert_eq!(adm.get_response_deadline(), 100);
-    adm.set_response_deadline(101);
-    assert_eq!(adm.get_response_deadline(), 101);
 }
 
 #[test]
 #[should_panic]
 fn avoid_channel_duplication_ship() {
     let ship_ids = ShipId::ALL;
-    let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10, 100);
+    let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10);
 
     #[allow(unused_variables)]
     let shp0 = ShipChannelManager::new(&mut chn_generator, ShipId { 0: 0 });
@@ -43,7 +40,7 @@ fn avoid_channel_duplication_ship() {
 #[should_panic]
 fn avoid_channel_duplication_cartographer() {
     let ship_ids = ShipId::ALL;
-    let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10, 100);
+    let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10);
 
     #[allow(unused_variables)]
     let crt0 = CartographerChannelManager::new(&mut chn_generator);
@@ -54,7 +51,7 @@ fn avoid_channel_duplication_cartographer() {
 #[test]
 fn channel_function() {
     let ship_ids = ShipId::ALL;
-    let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10, 100);
+    let mut chn_generator = ChannelGenerator::<DefaultMap>::generate_channels(ship_ids.into_iter(), 10);
 
     let adm = chn_generator.get_admiralty_endpoints();
     let shp = chn_generator.get_ship_endpoint(ShipId { 0: 0 });

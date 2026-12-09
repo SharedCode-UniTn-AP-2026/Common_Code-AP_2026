@@ -16,7 +16,6 @@ pub mod messages;
 
 // TODO:
 // - Change println! to logging
-// - Le deadline sono sbagliate -> Passare ad Instants con i timestamp
 // - (Opzionale) Implementare una logica di macchina a stati (come visto  lezione nel video) per ottimizzare il ciclo di vita dei messaggi
 //      Eg: Welcome ->RoundOpen / RoundOpen -> Result, Gameover / Result -> RoundOpen
 //
