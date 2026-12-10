@@ -26,3 +26,11 @@
 'shiptrait':
   - changed-files:
       - any-glob-to-any-file: 'shiptrait/**/*'
+
+'islandtrait':
+  - changed-files:
+      - any-glob-to-any-file: 'islandtrait/**/*'
+
+'logging':
+  - changed-files:
+      - any-glob-to-any-file: 'logging/**/*'

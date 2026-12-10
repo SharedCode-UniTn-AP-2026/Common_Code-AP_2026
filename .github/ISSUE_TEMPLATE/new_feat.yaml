@@ -25,6 +25,8 @@ body:
               - Messages 
               - Views 
               - ShipTrait
+              - IslandTrait 
+              - Logging
           default: 0
       validations:
           required: true
