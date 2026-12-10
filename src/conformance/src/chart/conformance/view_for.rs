@@ -1,69 +1,68 @@
-use super::helpers::{ALL_SHIPS, Observed, assert_views_consistent, generate_with};
+use super::helpers::{ALL_SHIPS, assert_views_consistent, generate_with};
 use crate::Chart;
-use geometry::Map;
-use shared::{Params, ShipId};
+use shared::Params;
 use views::ShipStatus;
 
-/// Verifies [`Chart::view_for`]: roster bounds, starting state, round-one blindness and consistency.
+/// Checks [`Chart::view_for`] on a fresh chart against **Main 5.1**, **Main 5.2** and **Main 6.2**.
+///
+/// Passing guarantees that every ship starts afloat with a full hull, not moored, without an ally
+/// and without clues; that in round 1 each ship sees itself and no rival; and that every view
+/// agrees with the spectator view and shows only what its ship can see.
+///
+/// Purity (**Protocol 8.2**: "`view_for` is pure") is guaranteed by the `&self` signature unless
+/// the implementation uses interior mutability, which this suite does not test.
 ///
 /// # Panics
 ///
-/// Panics if a view leaks out-of-sight ships, disagrees with the spectator view, mutates state,
-/// or fails on out-of-roster [`ShipId`] values.
+/// Panics on the first of those properties that does not hold, or if generation fails for 100
+/// random seeds.
 pub fn view_for<C: Chart>() {
     let params = Params::default();
     let (_, chart) = generate_with::<C>(&params);
 
-    unknown_ship_has_no_view(&chart);
-    ships_start_afloat_on_their_corner(&chart, &params);
+    ships_start_with_initial_state(&chart, &params);
     ships_see_no_rival_in_round_one(&chart);
     assert_views_consistent(&chart);
 }
 
-/// Panics if an unknown [`ShipId`] gets a view, or asking for it changes any observable state.
-fn unknown_ship_has_no_view<C: Chart>(chart: &C) {
-    let before = Observed::capture(chart);
-    assert!(chart.view_for(ShipId(6)).is_none());
-    assert!(chart.view_for(ShipId(255)).is_none());
-    before.assert_same(&Observed::capture(chart), "view_for on an unknown ship");
-}
-
-/// Panics unless every ship starts on its own corner with a full hull, unmoored, unallied and clueless.
-fn ships_start_afloat_on_their_corner<C: Chart>(chart: &C, params: &Params) {
-    let corners = chart.map().corners();
-    for (idx, &viewer) in ALL_SHIPS.iter().enumerate() {
+/// **Main 5.2**: every Ship starts afloat, at full hull, holding no Clues, allied to nobody and
+/// moored nowhere.
+///
+/// Panics unless every ship's view shows that state.
+fn ships_start_with_initial_state<C: Chart>(chart: &C, params: &Params) {
+    for viewer in ALL_SHIPS {
         let view = chart.view_for(viewer).expect("afloat ship must have view");
         let ShipStatus::Afloat {
-            position,
             hull,
             moored,
             ally,
             owned_clues,
+            ..
         } = view.ship_status
         else {
             panic!("ship {viewer:?} must start afloat");
         };
 
-        assert_eq!(position, corners[idx], "ship {viewer:?} must start on corner {idx}");
-        assert_eq!(hull, params.hull_strength);
-        assert!(!moored);
-        assert_eq!(ally, None);
-        assert!(owned_clues.is_empty());
+        assert_eq!(hull, params.hull_strength, "{viewer:?} must start at full hull");
+        assert!(!moored, "{viewer:?} must start moored nowhere");
+        assert_eq!(ally, None, "{viewer:?} must start allied to nobody");
+        assert!(owned_clues.is_empty(), "{viewer:?} must start holding no clues");
     }
 }
 
-/// Panics if, in round 1, a ship sees any rival or fails to see itself.
+/// **Main 5.1**: no Ship starts in sight of another, for any valid parameters (adjacent corners
+/// are `archipelago_radius` apart, and the radius exceeds the vision range).
 ///
-/// The archipelago radius exceeds the vision range, so no rival can be visible yet.
+/// Does not rely on `geometry::visible`. Panics if, in round 1, a ship sees a rival or does not
+/// see itself.
 fn ships_see_no_rival_in_round_one<C: Chart>(chart: &C) {
-    let corners = chart.map().corners();
-    for (idx, &viewer) in ALL_SHIPS.iter().enumerate() {
+    for viewer in ALL_SHIPS {
         let view = chart.view_for(viewer).expect("afloat ship must have view");
-        for &other in &ALL_SHIPS {
-            let expected = (other == viewer).then_some(corners[idx]);
+        for other in ALL_SHIPS {
+            let seen = view.ship_position.get(other).is_some();
             assert_eq!(
-                *view.ship_position.get(other),
-                expected,
+                seen,
+                other == viewer,
                 "round 1 view for {viewer:?} wrong about {other:?}"
             );
         }

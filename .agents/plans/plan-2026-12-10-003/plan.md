@@ -114,6 +114,7 @@ Settled:
 13. Formatting: the author's instruction overrides AGENTS.md's `style: format code` commit. The agent runs `cargo fmt` so every change it shows already passes `rustfmt`, and never commits.
 14. One plan directory for the whole refactor: `.agents/plans/plan-2026-12-10-003/` holds a single `plan.md` (written before step 0, with a section per step) and a single `result.md` (a section appended after each step). No per-step plan directories.
 15. Citation format in doc comments: bold, no `§`: `**Main 2.3**`, `**Protocol 8.2**` (for example `/// **Main 2.3** step 4: …`). Supersedes the `Main §10.5` format suggested in the analysis.
+16. Purity tests dropped without replacement. The twin-chart test was rejected: with only `Hold` and `Declare` scriptable, no later round draws randomness, so hidden state advanced by `validate` or `view_for` could not show and the test could almost never fail. Doc comments state that **Protocol 8.2** purity is guaranteed by the `&self` signature unless the implementation uses interior mutability, which the suite does not test. Supersedes the twin-test recommendation in the analysis.
 
 Open: none.
 
@@ -176,6 +177,14 @@ Every test cites Main §2.3 (the step it checks) or §10.1.
 5. **`is_deterministic` compares whole reports with `assert_eq!`** (`Report` derives `PartialEq + Debug`) instead of length, recipients and events separately.
 6. Citations: **Main 5.5** (who is told what), **Main 6.6** (declarations are announced to all), **Main 10.1** / **Main 10.5** Determinism.
 ## Step 5 — `spectator_view`, `view_for`, `is_sunken`, `validate`
+
+1. **Purity checks removed** (decision 16): `assert_pure` in `validate`, and the `Observed` before/after in `view_for` and `is_sunken`. `Observed` stays for the determinism tests; its doc no longer mentions "a call left a chart unchanged".
+2. **Unknown-`ship`-argument tests removed** (decision 10): `view_for::unknown_ship_has_no_view`, `is_sunken::unknown_ship_leaves_chart_untouched`, `validate::rejects_unknown_ship`.
+3. **New `validate::rejects_out_of_roster_ids_in_actions`**: `Bombard { target }`, `ProposeAlliance { to }` and `AcceptAlliance { proposer }` naming `ShipId(6)` or `ShipId(255)` are rejected (any `Rejection`; the spec does not name one) (**Main 7.5**, **Main 10.3**).
+4. **Corner placement owned by `spectator_view`** (**Main 5.1**, **Protocol 2.2**). `view_for` drops its corner assertions: `ships_start_afloat_on_their_corner` → `ships_start_with_initial_state` (full hull, not moored, no ally, no clues, **Main 5.2**); `ships_see_no_rival_in_round_one` checks the viewer sees itself and no rival, without restating the corner. A ship's own position still has to match the spectator view through `assert_views_consistent`.
+5. **`ships_see_no_rival_in_round_one` kept** as a check that does not depend on `geometry::visible`: **Main 5.1** says no ship starts in sight of another for any valid `Params` (adjacent corners are `archipelago_radius` apart and the radius exceeds the vision range).
+6. **`is_sunken`** keeps `nobody_starts_sunk` (**Main 5.2**).
+7. Remaining `validate` checks keep their logic, with citations: `AskClue` needs mooring (**Main 5.3**), `BreakAlliance` needs an alliance (**Main 5.7**), `Hold` always legal (**Main 5.3**), `Declare` legal at any time (**Main 6.6**).
 ## Step 6 — `learn`
 ## Step 7 — `all`
 

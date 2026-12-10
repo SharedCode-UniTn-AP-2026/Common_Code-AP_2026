@@ -163,3 +163,34 @@ The brief planned a drop guard that prints the seed only when a test panics. Imp
 
 - `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
 - No test run (no `Chart` available).
+
+## Step 5 — `spectator_view`, `view_for`, `is_sunken`, `validate`
+
+### Question and answer
+
+- *Twin-chart purity test or drop purity checks?* — Agent: with only `Hold` and `Declare` scriptable, no later round draws randomness, so the twin test could almost never fail. Author: drop purity tests (decision 16).
+
+### Changes
+
+- `validate.rs`: removed `assert_pure` and `rejects_unknown_ship`; new `rejects_out_of_roster_ids_in_actions` (`Bombard`, `ProposeAlliance`, `AcceptAlliance` naming `ShipId(6)` / `ShipId(255)` must be rejected). Other checks unchanged, now with messages and citations. Public doc notes purity rests on `&self`.
+- `view_for.rs`: removed `unknown_ship_has_no_view`; `ships_start_afloat_on_their_corner` → `ships_start_with_initial_state` (no corner assertion; messages on each field); `ships_see_no_rival_in_round_one` checks presence (self only) without restating the corner. Public doc notes purity rests on `&self`.
+- `spectator_view.rs`: owns corner placement; citations added.
+- `is_sunken.rs`: removed `unknown_ship_leaves_chart_untouched`; keeps `nobody_starts_sunk`.
+- `helpers.rs`: `Observed` doc now describes determinism only.
+
+### Bugs the tests catch
+
+- A Chart that panics or accepts `Bombard { target: ShipId(255) }` (e.g. indexes a six-slot array with the id): `rejects_out_of_roster_ids_in_actions` (new).
+- A Chart that starts ships with a damaged hull, moored, allied or holding a clue: `ships_start_with_initial_state`.
+- A Chart whose round-1 view reveals a rival or omits the ship itself: `ships_see_no_rival_in_round_one`.
+- A Chart that places ship `i` on the wrong corner: `shows_every_ship_on_its_corner` (and, through `assert_views_consistent`, `view_for`).
+
+### Not tested any more
+
+- Purity of `validate`, `view_for`, `is_sunken` (decision 16).
+- Behaviour for an out-of-roster `ship` argument (decision 10).
+
+### Validation
+
+- `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
+- No test run (no `Chart` available).

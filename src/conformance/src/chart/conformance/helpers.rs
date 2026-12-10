@@ -102,8 +102,8 @@ pub fn hold_rounds<C: Chart>(chart: &mut C, rounds: Round) {
 
 /// Everything a [`Chart`] exposes through its API, captured at one moment.
 ///
-/// Used to prove that two charts are observably identical (determinism) or that a call left a
-/// chart unchanged. The comparison names the first field that differs.
+/// Used to prove that two charts generated from the same seed are observably identical
+/// (determinism). The comparison names the first field that differs.
 pub struct Observed {
     round: Round,
     weather_seed: Seed,
