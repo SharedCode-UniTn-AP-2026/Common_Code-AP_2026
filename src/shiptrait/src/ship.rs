@@ -1,5 +1,5 @@
 use geometry::Map;
-use messages::harness_prelude::{ShipChannelManager, ShipMessageManager};
+use messages::harness_prelude::ShipChannelManager;
 
 /// Defines the interface that every Ship implementation must provide.
 ///
@@ -43,7 +43,7 @@ use messages::harness_prelude::{ShipChannelManager, ShipMessageManager};
 ///     }
 /// }
 /// ```
-pub trait Ship<T: Map + Clone + PartialEq + Send> {
+pub trait ShipTrait<T: Map + Clone + PartialEq + Send> {
     /// Creates a new Ship instance.
     ///
     /// The communication manager is provided by the game harness and is
