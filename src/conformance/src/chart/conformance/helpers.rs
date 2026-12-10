@@ -1,10 +1,10 @@
 //! Helpers shared by two or more conformance tests.
 //!
 //! A helper used by a single test lives in that test's file instead.
-
-use crate::{Chart, Outcome};
+use crate::Chart;
 use geometry::{Cell, Map, visible};
 use messages::messages::info_types::Action;
+use messages::messages::info_types::Outcome;
 use rand::RngExt;
 use shared::{Params, Round, Seed, ShipId};
 use std::collections::BTreeMap;

@@ -1,7 +1,8 @@
 use super::helpers::{assert_views_consistent, generate_with, hold_rounds};
-use crate::{Chart, Outcome};
+use crate::Chart;
 use clues::Clue;
 use geometry::Cell;
+use messages::messages::info_types::Outcome;
 use shared::{Params, ShipId};
 use std::collections::BTreeSet;
 use views::ShipStatus;

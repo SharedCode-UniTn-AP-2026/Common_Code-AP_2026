@@ -1,5 +1,6 @@
 use super::helpers::{ALL_SHIPS, generate_with, hold_round, hold_rounds};
-use crate::{Chart, Outcome};
+use crate::Chart;
+use messages::messages::info_types::Outcome;
 use shared::Params;
 
 /// Round cap used by the scenarios below.
