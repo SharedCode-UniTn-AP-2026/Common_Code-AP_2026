@@ -7,11 +7,8 @@ use crate::messages::info_types::Relayed;
 ///
 /// Control messages sent by the Cartographer to the Admiralty.
 /// This message type implements [`Send`].
-#[derive(Debug, PartialEq, Clone)]
-pub enum CartographerToAdmiralty
-where
-    Self: Send,
-{
+#[derive(Debug, PartialEq)]
+pub enum CartographerToAdmiralty {
     /// Pauses game execution.
     Pause,
 
@@ -50,10 +47,7 @@ where
 /// State reports sent by the Admiralty to the Cartographer.
 /// This message type implements [`Send`].
 #[derive(Debug, PartialEq)]
-pub enum AdmiraltyToCartographer
-where
-    Self: Send,
-{
+pub enum AdmiraltyToCartographer {
     /// Reports the complete game state and events for a round.
     State {
         /// Round number associated with the reported state.

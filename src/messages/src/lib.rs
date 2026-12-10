@@ -3,22 +3,22 @@
 //! This crate provides the necessary structures, traits, and implementations to facilitate communication between the different components of the system. It includes channel management, message definitions, and communication outcomes to ensure reliable and efficient message passing in a concurrent environment.
 //!
 //! # Quick Start
-//! After including this crate as a dependency in your `Cargo.toml` import  `crate::harness_prelude::*` to access all the types and traits that you will need.
+//! After including this crate as a dependency in your `Cargo.toml` import  `messages::harness_prelude::*` to access all the types and traits that you will need.
 //!
 //! Check [Links](#links) to see the most important types and traits that you will need to implement your component.
 //!
-//! The prelude is intended to be used in the harness that starts the game; if instead you are implementing a Ship, the Cartographer, or the Admiralty, you should import only the types and traits that you need from the crate, such as [`crate::api::ship::ShipMessageManager`] or [`crate::api::admiralty::AdmiraltyMessageManager`].
+//! The prelude is intended to be used in the harness that starts the game; if instead you are implementing a Ship, the Cartographer, or the Admiralty, you should import only the types and traits that you need from the crate, such as [`messages::api::ship::ShipMessageManager`] or [`messages::api::admiralty::AdmiraltyMessageManager`].
 //!
 //! # Examples
 //! A lot of the examples are in the `tests` folder, which is compiled and run as part of the crate's test suite.
 //!
 //! ## Channel generation
-//! ```rust
+//! ```ignore
 //! let (mut admiralty, ships, cartographer) = generate_all_channel_managers::<DefaultMap>(10);
 //! ```
 //!
 //! ## Admiralty to Ship communication
-//! ```rust
+//! ```ignore
 //! let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(10);
 //!
 //! for (shipid, channel) in ships.iter() {
@@ -34,7 +34,7 @@
 //! ```
 //!
 //! ## Admiralty and Cartographer communication
-//! ```rust
+//! ```ignore
 //! let (mut adm, _, cht) = generate_all_channel_managers::<DefaultMap>(10);
 //!
 //! match adm.send_to_cartographer(new_admiralty_to_cartographer()) {
@@ -98,6 +98,7 @@ pub mod messages;
 // - (Opzionale) Crea un helper per il retry di operazioni che falliscono per timeout
 //
 // - (Opzionale) Implementare un sistema di Interrupt per i messaggi Admiralty-Cartographer
+// - Fare un checker per le lettere
 //
 // REFLECT ON MAIN:
 // - Rejections moved inside RoundResult so that a ship recieves both

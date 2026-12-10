@@ -6,7 +6,7 @@ use common::{new_admiralty_to_cartographer, new_admiralty_to_ship};
 use geometry::DefaultMap;
 use shared::ShipId;
 
-use crate::common::{new_admiralty_to_ship_unclonable, new_cartographer_to_admiralty, round_open, submit};
+use crate::common::{new_cartographer_to_admiralty, round_open, submit};
 
 /// Tests the communication flow Admiralty -> Cartographer.
 ///
@@ -51,16 +51,17 @@ fn comms_cartographer_disconnected() {
 ///
 /// Veifies that the Admiralty correctly handles the Cartographer **HANGING OR NOT RESPONDING**
 #[test]
-fn comms_cartographer_hangs() {
+fn comms_cartographer_empty() {
     #[allow(unused_variables)]
     let (mut adm, _, cht) = generate_all_channel_managers::<DefaultMap>(10);
 
     match adm.try_receive_from_cartographer() {
-        CommsOutcome::Success(_) => {
+        CommsOutcome::Success(None) => {}
+        CommsOutcome::Success(Some(_)) => {
             panic!("CHT->ADM SUCCESS, should have hanged here but somehow the result is a success.")
         }
         CommsOutcome::Full => panic!("CHT->ADM FULL, message could not be recv."),
-        CommsOutcome::TimeOut => {}
+        CommsOutcome::TimeOut => panic!("CHT->ADM TIMEOUT, message could not be recv."),
         CommsOutcome::NonExistent => panic!("CHT->ADM NONEXISTENT, message could not be recv."),
     }
 
@@ -154,42 +155,6 @@ fn comms_ships() {
         CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be recv."),
         CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be recv."),
         CommsOutcome::NonExistent => panic!("ADM->SHP NONEXISTENT, message could not be recv."),
-    }
-}
-
-/// Tests the communication flow Admiralty -> Ship.
-///
-/// Verifies that messages sent from the Admiralty to all ships trough broadcast are **CORRECTLY RECEIVED** and match the expected content.
-///
-/// Also checks that broadcasting an uncloneable message does not panic and is handled gracefully.
-#[test]
-fn comms_ships_broadcast() {
-    let (mut adm, ships, _) = generate_all_channel_managers::<DefaultMap>(10);
-
-    match adm.broadcast_to_ship(new_admiralty_to_ship()) {
-        CommsOutcome::Success(_) => {}
-        CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be sent."),
-        CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be sent."),
-        CommsOutcome::NonExistent => panic!("ADM->SHP NONEXISTENT, message could not be sent."),
-    }
-
-    for channel in ships.values() {
-        match channel.receive_from_admiralty() {
-            CommsOutcome::Success(rec) => match rec {
-                Some(data) => assert_eq!(new_admiralty_to_ship(), data),
-                None => panic!("ADM->SHP SUCCESS, but message is None."),
-            },
-            CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be recv."),
-            CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be recv."),
-            CommsOutcome::NonExistent => panic!("ADM->SHP NONEXISTENT, message could not be recv."),
-        }
-    }
-
-    match adm.broadcast_to_ship(new_admiralty_to_ship_unclonable()) {
-        CommsOutcome::Success(_) => panic!("ADM->SHP SUCCESS, should have failed because message is unclonable."),
-        CommsOutcome::Full => panic!("ADM->SHP FULL, message could not be sent."),
-        CommsOutcome::TimeOut => panic!("ADM->SHP TIMEOUT, message could not be sent."),
-        CommsOutcome::NonExistent => {}
     }
 }
 

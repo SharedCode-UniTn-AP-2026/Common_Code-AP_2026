@@ -90,16 +90,17 @@ fn comms_admiralty_full() {
 ///
 /// Verifies that the Cartographer correctly handles the Admiralty channel **HANGING OR NOT RESPONDING**.
 #[test]
-fn comms_admiralty_hangs() {
+fn comms_admiralty_empty() {
     #[allow(unused_variables)]
     let (mut adm, _, cht) = generate_all_channel_managers::<DefaultMap>(10);
 
     match cht.try_receive_from_admiralty() {
-        CommsOutcome::Success(_) => {
+        CommsOutcome::Success(Some(_)) => {
             panic!("ADM->CHT SUCCESS, should have failed because admiralty channel is empty.")
         }
+        CommsOutcome::Success(None) => {}
         CommsOutcome::Full => panic!("ADM->CHT FULL, message could not be recv."),
-        CommsOutcome::TimeOut => {}
+        CommsOutcome::TimeOut => panic!("ADM->CHT TIMEOUT, message could not be recv."),
         CommsOutcome::NonExistent => panic!("ADM->CHT NONEXISTENT, message could not be recv."),
     }
 

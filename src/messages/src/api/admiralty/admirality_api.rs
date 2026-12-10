@@ -1,7 +1,7 @@
-use crossbeam_channel::{RecvTimeoutError, TrySendError};
+use crossbeam_channel::{RecvError, RecvTimeoutError, TryRecvError, TrySendError};
 use geometry::Map;
 use shared::ShipId;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::{
     api::admiralty::{AdmiraltyChannelManager, OpenRound, admirality_definitions::AdmiraltyMessageManager},
@@ -12,40 +12,6 @@ use crate::{
 };
 
 impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for AdmiraltyChannelManager<T> {
-    fn broadcast_to_ship(&mut self, message: AdmiraltyToShip<T>) -> CommsOutcome<T> {
-        let open_round = OpenRound::starting_now(&message);
-        let mut disconneted_ships: Vec<ShipId> = vec![];
-        for (id, channel) in &self.ship_channels {
-            if let Some(message_clone) = message.try_clone() {
-                match channel.tx.try_send(message_clone) {
-                    Ok(()) => {
-                        if let Some(open_round) = open_round {
-                            self.open_rounds.insert(*id, open_round);
-                        }
-                    }
-                    Err(e) => match e {
-                        TrySendError::Full(_) => {
-                            //Change to logging
-                            println!("Channel to ship {id:?} is full. Message dropped.");
-                        }
-                        TrySendError::Disconnected(_) => {
-                            println!("Channel to ship {id:?} is disconnected.");
-                            // Remove the ship from the channel organizer if the channel is disconnected
-                            disconneted_ships.push(*id);
-                        }
-                    },
-                }
-            } else {
-                println!("Failed to clone message for ship {id:?}. Message dropped.");
-                return CommsOutcome::NonExistent;
-            }
-        }
-        for id in disconneted_ships {
-            self.remove_ship(id);
-        }
-        CommsOutcome::Success(None)
-    }
-
     fn send_to_ship(&mut self, ship_id: ShipId, message: AdmiraltyToShip<T>) -> CommsOutcome<AdmiraltyToShip<T>> {
         if let Some(channel) = self.ship_channels.get(&ship_id) {
             let open_round = OpenRound::starting_now(&message);
@@ -117,10 +83,10 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         let Some(channel) = &self.cartographer_channel else {
             return CommsOutcome::NonExistent;
         };
-        match channel.rx.recv_timeout(Duration::from_millis(50)) {
+        match channel.rx.try_recv() {
             Ok(message) => CommsOutcome::Success(Some(message)),
-            Err(RecvTimeoutError::Timeout) => CommsOutcome::TimeOut,
-            Err(RecvTimeoutError::Disconnected) => self.disconnect_cartographer(),
+            Err(TryRecvError::Empty) => CommsOutcome::Success(None),
+            Err(TryRecvError::Disconnected) => self.disconnect_cartographer(),
         }
     }
 
@@ -128,21 +94,9 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for Admiralty
         let Some(channel) = &self.cartographer_channel else {
             return CommsOutcome::NonExistent;
         };
-
-        loop {
-            match channel.rx.recv_timeout(Duration::from_millis(500)) {
-                Ok(message) => {
-                    break CommsOutcome::Success(Some(message));
-                }
-                Err(RecvTimeoutError::Timeout) => {
-                    println!(
-                        "Message from cartographer not received within 500ms, waiting again. The cartographer might be hanging"
-                    );
-                }
-                Err(RecvTimeoutError::Disconnected) => {
-                    break self.disconnect_cartographer();
-                }
-            }
+        match channel.rx.recv() {
+            Ok(message) => CommsOutcome::Success(Some(message)),
+            Err(RecvError) => self.disconnect_cartographer(),
         }
     }
 }

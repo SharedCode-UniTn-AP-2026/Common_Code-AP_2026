@@ -38,23 +38,20 @@ pub trait CartographerMessageManager {
     /// * `CommsOutcome::NonExistent` when the Admiralty has disconnected.
     fn send_to_admiralty(&self, message: CartographerToAdmiralty) -> CommsOutcome<CartographerToAdmiralty>;
 
-    /// Attempts to receive the next queued Admiralty message, waiting at most 50 ms.
+    /// Attempts to receive the next queued Admiralty message.
     ///
     /// This can be used to check for Admiralty messages while the game is running.
     ///
     /// # Returns
     ///
     /// * `CommsOutcome::Success(Some(message))` when a message was received.
-    /// * `CommsOutcome::TimeOut` when no message arrived within 50 ms.
+    /// * `CommsOutcome::Success(None)` when no message was queued.
     /// * `CommsOutcome::NonExistent` when the Admiralty has disconnected.
     fn try_receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToCartographer>;
 
     /// Blocks until the Admiralty sends a message or disconnects.
     ///
     /// Intended to be called when waiting for the next state.
-    ///
-    /// If no message arrives within 500 ms, the implementation prints a warning and
-    /// continues waiting.
     ///
     /// # Returns
     ///

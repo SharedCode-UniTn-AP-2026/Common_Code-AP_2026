@@ -17,24 +17,6 @@ pub use crate::messages::communication_utils::CommsOutcome;
 /// Implementations manage direct Ship communication, submissions for open rounds,
 /// and communication with the Cartographer.
 pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
-    /// Sends a message to all known Ships.
-    ///
-    /// A disconnected Ship is removed from the Admiralty's channel map.
-    ///
-    /// This is intended for protocol-wide messages such as `Welcome` and `GameOver`.
-    /// The Admiralty rejects a broadcast if the message cannot be cloned for all Ships.
-    ///
-    /// # Arguments
-    ///
-    /// * `message` - The message to broadcast to every known Ship.
-    ///
-    /// # Returns
-    ///
-    /// * `CommsOutcome::Success(None)` when the broadcast completed.
-    /// * `CommsOutcome::NonExistent` when the message is not clonable or cannot be
-    ///   delivered to all Ships.
-    fn broadcast_to_ship(&mut self, message: AdmiraltyToShip<T>) -> CommsOutcome<T>;
-
     /// Sends a message to one Ship.
     ///
     /// Sending `RoundOpen` also starts that Ship's submission deadline. A disconnected
@@ -81,23 +63,20 @@ pub trait AdmiraltyMessageManager<T: Map + Clone + PartialEq + Send> {
     /// * `CommsOutcome::NonExistent` when the Cartographer is disconnected.
     fn send_to_cartographer(&mut self, message: AdmiraltyToCartographer) -> CommsOutcome<AdmiraltyToCartographer>;
 
-    /// Attempts to receive the next queued Cartographer message, waiting at most 50 ms.
+    /// Attempts to receive the next queued Cartographer message.
     ///
     /// This is intended for use while the game is running.
     ///
     /// # Returns
     ///
     /// * `CommsOutcome::Success(Some(message))` when a message was received.
-    /// * `CommsOutcome::TimeOut` when no message arrived within 50 ms.
+    /// * `CommsOutcome::Success(None)` when no message was queued.
     /// * `CommsOutcome::NonExistent` when the Cartographer has disconnected.
     fn try_receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty>;
 
     /// Blocks until the Cartographer sends a message or disconnects.
     ///
     /// Intended to be called while the game is paused.
-    ///
-    /// If no message arrives within 500 ms, the implementation prints a warning and
-    /// continues waiting.
     ///
     /// # Returns
     ///
