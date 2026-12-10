@@ -3,4 +3,4 @@
 #![deny(clippy::pedantic)]
 #![deny(missing_docs)]
 
-mod ship;
+pub mod ship_trait;
