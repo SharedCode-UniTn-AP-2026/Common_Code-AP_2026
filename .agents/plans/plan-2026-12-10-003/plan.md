@@ -157,6 +157,16 @@ Every test cites Main §2.3 (the step it checks) or §10.1.
    - `differs_from_generation_seed`: kept for all sample `Params` (**Main 2.5**).
    - `does_not_replay_generation_stream` rewritten as a labelled heuristic (decision 12): with the default `Params` only (a large sea, so two unrelated worlds matching is negligible), `generate(weather_seed)` must not rebuild the same terrain; if that generation fails, the test passes, with a comment. Compares the terrain of every cell, not `water_cells` (which ignores rock vs clear), and drops the `same_weather` conjunct.
 ## Step 3 — `round`, `outcome`, `apply`
+
+1. **`round`**: remove `starts_at_one`; the first iteration of `advances_by_one_per_round` already asserts round 1. Cite **Main 6.1** and **Protocol 7**.
+2. **`outcome`**:
+   - Remove `is_none_at_start`; the first iteration of `is_none_until_round_cap` already asserts it.
+   - `is_none_until_round_cap` and the ranking check share one chart (one generation instead of three): play `CAP` hold rounds checking `None` before each, then check the ranking.
+   - Ranking check: the reviewers' "`zip` accepts a short ranking" does not apply, because `ranking` is `[ShipStanding; 6]`. Kept as is. Cite **Main 6.6** ("ties broken by identifier") and **Protocol 8** ("ascending ShipId"); Protocol fills in the direction Main leaves open, no conflict.
+3. **`apply`**:
+   - Ownership note: `apply` returns nothing, so its properties are always observed through other methods. A property stays in `apply` when the action being applied is what the property is about. This clarifies decision 9 for `apply`.
+   - `holding_does_not_advance_the_round`: keep the round check (**Protocol 8**: only `advance_round` advances the round); drop the `outcome` check, which cannot fail without `advance_round`.
+   - `wrong_declare_does_not_end_the_game`: the game end is detected in `advance_round` (**Protocol 8.2**), so checking `outcome()` right after `apply` passes even for a Chart that ends the game on any Declare. Now plays the whole round (ship 0 declares on its corner, the others hold), checks `outcome()` after `apply` and after `advance_round`. Cite **Main 6.6** and **Main 2.3** step 7 (the Treasure is never a corner).
 ## Step 4 — `advance_round`
 ## Step 5 — `spectator_view`, `view_for`, `is_sunken`, `validate`
 ## Step 6 — `learn`

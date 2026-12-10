@@ -109,3 +109,31 @@ The brief planned a drop guard that prints the seed only when a test panics. Imp
 
 - `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
 - No test run (no `Chart` available).
+
+## Step 3 — `round`, `outcome`, `apply`
+
+### Changes
+
+- `round.rs`: removed `starts_at_one` (the first loop iteration of `advances_by_one_per_round` asserts round 1); each assertion now names the round; cites **Main 6.1**, **Protocol 7**.
+- `outcome.rs`:
+  - Removed `is_none_at_start` (covered by the first iteration of `is_none_until_round_cap`).
+  - `is_none_until_round_cap` and `ranks_tied_ships_by_id` (was `is_round_cap_with_tied_ranking`) now share one chart: three generations become one.
+  - The reviewers' "short ranking" concern does not apply: `ranking` is `[ShipStanding; 6]`.
+  - Cites **Main 6.6** ("ties broken by identifier") and **Protocol 8** ("ascending ShipId").
+- `apply.rs`:
+  - `holding_does_not_advance_the_round`: dropped the `outcome` assertion (it cannot fail without `advance_round`).
+  - `wrong_declare_does_not_end_the_game`: plays the full round (ship 0 declares, the others hold) and checks `outcome()` both after the actions and after `advance_round`. Before, it checked only after `apply`, where a Chart detecting the end in `advance_round` (**Protocol 8.2**) always has no outcome yet.
+  - Ownership clarified in `plan.md`: `apply` returns nothing, so a property stays in `apply` when the applied action is its subject.
+
+### Bugs the tests catch
+
+- A Chart that starts at round 0, or advances by more than one: `advances_by_one_per_round`.
+- A Chart that ends the game one round early (off-by-one on `round_cap`): `is_none_until_round_cap`.
+- A Chart that ranks ties by descending id, or counts clues it never issued: `ranks_tied_ships_by_id`.
+- A Chart whose `apply` advances the round: `holding_does_not_advance_the_round`.
+- A Chart that ends the game on any `Declare` in `advance_round`: `wrong_declare_does_not_end_the_game` (before, it passed).
+
+### Validation
+
+- `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
+- No test run (no `Chart` available).
