@@ -80,22 +80,16 @@ fn simulate_multithreaded_communication_cartographer() {
             CommsOutcome::TimeOut => panic!("CHT->ADM TIMEOUT, message could not be sent."),
             CommsOutcome::NonExistent => panic!("CHT->ADM NONEXISTENT, message could not be sent."),
         }
-        let mut flag = 0;
-        while flag < 5 {
-            match cht.try_receive_from_admiralty() {
-                CommsOutcome::Success(Some(data)) => {
-                    assert_eq!(new_admiralty_to_cartographer(), data);
-                    return;
-                }
-                CommsOutcome::Success(None) => {
-                    flag += 1;
-                }
-                CommsOutcome::Full => panic!("ADM->CHT FULL, message could not be recv."),
-                CommsOutcome::TimeOut => panic!("ADM->CHT TIMEOUT, message could not be recv."),
-                CommsOutcome::NonExistent => panic!("ADM->CHT NONEXISTENT, message could not be recv."),
+        match cht.wait_receive_from_admiralty() {
+            CommsOutcome::Success(Some(data)) => {
+                assert_eq!(new_admiralty_to_cartographer(), data);
+                return;
             }
+            CommsOutcome::Success(None) => panic!("ADM->CHT SUCCESS, but message is None."),
+            CommsOutcome::Full => panic!("ADM->CHT FULL, message could not be recv."),
+            CommsOutcome::TimeOut => panic!("ADM->CHT TIMEOUT, message could not be recv."),
+            CommsOutcome::NonExistent => panic!("ADM->CHT NONEXISTENT, message could not be recv."),
         }
-        panic!("No message received from ADM after 5 attempts.");
     });
 
     match adm.send_to_cartographer(new_admiralty_to_cartographer()) {

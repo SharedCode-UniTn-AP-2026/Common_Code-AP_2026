@@ -7,7 +7,7 @@ use crate::messages::info_types::Relayed;
 ///
 /// Control messages sent by the Cartographer to the Admiralty.
 /// This message type implements [`Send`].
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum CartographerToAdmiralty {
     /// Pauses game execution.
     Pause,

@@ -26,18 +26,11 @@ impl CartographerMessageManager for CartographerChannelManager {
     fn try_receive_from_admiralty(&self) -> CommsOutcome<AdmiraltyToCartographer> {
         match self.admiralty_channel.rx.try_recv() {
             Ok(message) => CommsOutcome::Success(Some(message)),
+            Err(TryRecvError::Empty) => CommsOutcome::Success(None),
             Err(TryRecvError::Disconnected) => {
                 println!("Channel from admiralty is disconnected.");
                 CommsOutcome::NonExistent
             }
-            Err(TryRecvError::Empty) => match self.admiralty_channel.rx.try_recv() {
-                Ok(message) => CommsOutcome::Success(Some(message)),
-                Err(TryRecvError::Empty) => CommsOutcome::Success(None),
-                Err(TryRecvError::Disconnected) => {
-                    println!("Channel from admiralty is disconnected.");
-                    CommsOutcome::NonExistent
-                }
-            },
         }
     }
 

@@ -11,7 +11,7 @@ use crate::messages::info_types::{Action, Delivered, EndReason, Letter, Outcome}
 ///
 /// A Ship submits its action and outgoing letters through [`ShipToAdmiralty::Submit`].
 /// This message type implements [`Send`].
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum ShipToAdmiralty {
     /// Submits the Ship's action and outgoing letters for the current round.
     Submit {
