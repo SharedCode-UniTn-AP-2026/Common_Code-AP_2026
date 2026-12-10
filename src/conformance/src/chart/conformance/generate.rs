@@ -1,4 +1,4 @@
-use super::helpers::{assert_charts_match, generate_with};
+use super::helpers::{Observed, generate_reported, generate_with};
 use crate::{Chart, GenErrItem, GenError};
 use rand::RngExt;
 use shared::Params;
@@ -35,7 +35,7 @@ fn sea(radius: u32) -> Params {
 /// and never with `error` for the others.
 fn check_step<C: Chart>(cases: &[Case], error: GenError) {
     for (params, fails) in cases {
-        let got = C::generate(rand::rng().random(), params).err();
+        let got = generate_reported::<C>(rand::rng().random(), params).err();
         if *fails {
             assert_eq!(got, Some(error), "expected {error:?} for {params:?}");
         } else {
@@ -144,6 +144,6 @@ fn succeeds_with_default_params<C: Chart>() {
 fn is_deterministic<C: Chart>() {
     let params = Params::default();
     let (seed, first) = generate_with::<C>(&params);
-    let second = C::generate(seed, &params).expect("same seed must succeed deterministically");
-    assert_charts_match(&first, &second);
+    let second = generate_reported::<C>(seed, &params).expect("same seed must succeed deterministically");
+    Observed::capture(&first).assert_same(&Observed::capture(&second), "same seed");
 }

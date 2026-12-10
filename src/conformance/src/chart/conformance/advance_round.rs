@@ -1,5 +1,5 @@
 use super::helpers::{
-    ALL_SHIPS, assert_charts_match, assert_reports_no_leak, assert_views_consistent, generate_with, hold_round,
+    ALL_SHIPS, Observed, assert_reports_no_leak, assert_views_consistent, generate_reported, generate_with, hold_round,
 };
 use crate::Chart;
 use geometry::Map;
@@ -74,7 +74,7 @@ fn broadcasts_wrong_declare<C: Chart>() {
 fn is_deterministic<C: Chart>() {
     let params = Params::default().with_round_cap(6);
     let (seed, mut a) = generate_with::<C>(&params);
-    let mut b = C::generate(seed, &params).expect("same seed must succeed deterministically");
+    let mut b = generate_reported::<C>(seed, &params).expect("same seed must succeed deterministically");
 
     for (round, &declarer) in (1..=3).zip(&ALL_SHIPS[1..]) {
         let reports_a = play_declaring_round(&mut a, declarer);
@@ -88,6 +88,6 @@ fn is_deterministic<C: Chart>() {
             assert_eq!(ra.to, rb.to, "report recipients mismatch in round {round}");
             assert_eq!(ra.event, rb.event, "report event mismatch in round {round}");
         }
-        assert_charts_match(&a, &b);
+        Observed::capture(&a).assert_same(&Observed::capture(&b), &format!("same seed, round {round}"));
     }
 }

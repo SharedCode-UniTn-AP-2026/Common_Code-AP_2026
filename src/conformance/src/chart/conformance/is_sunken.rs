@@ -1,4 +1,4 @@
-use super::helpers::{ALL_SHIPS, ChartSnapshot, generate_with};
+use super::helpers::{ALL_SHIPS, Observed, generate_with};
 use crate::Chart;
 use shared::{Params, ShipId};
 
@@ -23,10 +23,10 @@ fn nobody_starts_sunk<C: Chart>() {
 /// Panics if asking about a [`ShipId`] outside the roster panics or changes any observable state.
 fn unknown_ship_leaves_chart_untouched<C: Chart>() {
     let (_, chart) = generate_with::<C>(&Params::default());
-    let snapshot = ChartSnapshot::capture(&chart);
+    let before = Observed::capture(&chart);
 
     let _ = chart.is_sunken(ShipId(6));
     let _ = chart.is_sunken(ShipId(255));
 
-    snapshot.assert_unchanged(&chart);
+    before.assert_same(&Observed::capture(&chart), "is_sunken on an unknown ship");
 }

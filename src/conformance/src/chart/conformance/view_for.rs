@@ -1,4 +1,4 @@
-use super::helpers::{ALL_SHIPS, ChartSnapshot, assert_views_consistent, generate_with};
+use super::helpers::{ALL_SHIPS, Observed, assert_views_consistent, generate_with};
 use crate::Chart;
 use geometry::Map;
 use shared::{Params, ShipId};
@@ -22,10 +22,10 @@ pub fn view_for<C: Chart>() {
 
 /// Panics if an unknown [`ShipId`] gets a view, or asking for it changes any observable state.
 fn unknown_ship_has_no_view<C: Chart>(chart: &C) {
-    let snapshot = ChartSnapshot::capture(chart);
+    let before = Observed::capture(chart);
     assert!(chart.view_for(ShipId(6)).is_none());
     assert!(chart.view_for(ShipId(255)).is_none());
-    snapshot.assert_unchanged(chart);
+    before.assert_same(&Observed::capture(chart), "view_for on an unknown ship");
 }
 
 /// Panics unless every ship starts on its own corner with a full hull, unmoored, unallied and clueless.

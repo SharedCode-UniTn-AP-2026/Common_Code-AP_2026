@@ -1,4 +1,4 @@
-use super::helpers::{ALL_SHIPS, generate_with, ship_views_eq};
+use super::helpers::{ALL_SHIPS, generate_with};
 use crate::Chart;
 use geometry::Map;
 use shared::Params;
@@ -28,10 +28,6 @@ fn shows_every_ship_on_its_corner<C: Chart>(chart: &C) {
 fn embeds_each_ships_own_view<C: Chart>(chart: &C) {
     let view = chart.spectator_view();
     for &id in &ALL_SHIPS {
-        match (view.ship_views.get(id), chart.view_for(id)) {
-            (Some(embedded), Some(own)) => assert!(ship_views_eq(embedded, &own), "{id:?} view differs"),
-            (None, None) => {}
-            _ => panic!("view presence differs for {id:?}"),
-        }
+        assert_eq!(view.ship_views.get(id), &chart.view_for(id), "{id:?} view differs");
     }
 }

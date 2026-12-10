@@ -1,4 +1,4 @@
-use super::helpers::{ALL_SHIPS, ChartSnapshot, generate_with};
+use super::helpers::{ALL_SHIPS, Observed, generate_with};
 use crate::Chart;
 use messages::messages::info_types::Action;
 use shared::{Params, ShipId};
@@ -22,9 +22,9 @@ pub fn validate<C: Chart>() {
 
 /// Runs `check` and panics if it changed anything observable on `chart`.
 fn assert_pure<C: Chart>(chart: &C, check: impl FnOnce(&C)) {
-    let snapshot = ChartSnapshot::capture(chart);
+    let before = Observed::capture(chart);
     check(chart);
-    snapshot.assert_unchanged(chart);
+    before.assert_same(&Observed::capture(chart), "validate");
 }
 
 /// Panics unless an action for a [`ShipId`] outside the roster is rejected.

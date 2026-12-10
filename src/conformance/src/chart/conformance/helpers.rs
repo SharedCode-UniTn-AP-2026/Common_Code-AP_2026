@@ -1,12 +1,13 @@
 //! Helpers shared by two or more conformance tests.
 //!
 //! A helper used by a single test lives in that test's file instead.
-use crate::Chart;
-use geometry::{Cell, Map, visible};
+use crate::{Chart, GenError};
+use geometry::{Cell, Map, Terrain, visible};
 use messages::messages::info_types::Action;
 use messages::messages::info_types::Outcome;
 use rand::RngExt;
 use shared::{Params, Round, Seed, ShipId};
+use std::any::type_name;
 use std::collections::BTreeMap;
 use views::{Event, Report, ShipStatus, ShipView, SpectatorView};
 
@@ -31,26 +32,39 @@ pub fn sample_params() -> [Params; 3] {
     ]
 }
 
-/// Maximum number of seeds [`generate_with`] tries before giving up.
-const MAX_RETRIES: u32 = 10_000;
+/// Maximum number of fresh seeds [`generate_with`] tries before giving up.
+///
+/// Kept low because a conforming [`Chart`] already retries internally (Main §2.3, steps 6, 7 and 9).
+const MAX_ATTEMPTS: u32 = 100;
 
-/// Generates a [`Chart`] with the given [`Params`], retrying across sequential seeds
-/// until generation succeeds or [`MAX_RETRIES`] is exhausted.
+/// Calls [`Chart::generate`] after writing `seed`, the [`Chart`] type and `params` to stderr.
+///
+/// The test harness captures stderr and shows it only for a failing test, so a failure shows the
+/// seed of every world generated before it; the last such line belongs to the world that failed.
+/// Rebuild that world with `C::generate(seed, &params)`.
+pub fn generate_reported<C: Chart>(seed: Seed, params: &Params) -> Result<C, GenError> {
+    eprintln!(
+        "[conformance] {}::generate(seed = {seed}, params = {params:?})",
+        type_name::<C>()
+    );
+    C::generate(seed, params)
+}
+
+/// Generates a [`Chart`] with the given [`Params`], trying fresh random seeds until generation
+/// succeeds or [`MAX_ATTEMPTS`] is exhausted. Every seed tried is reported by [`generate_reported`].
 ///
 /// # Panics
 ///
-/// Panics if generation still fails after [`MAX_RETRIES`] attempts.
+/// Panics if generation fails for all [`MAX_ATTEMPTS`] seeds.
 pub fn generate_with<C: Chart>(params: &Params) -> (Seed, C) {
-    let mut seed: Seed = rand::rng().random();
-
-    for _ in 0..MAX_RETRIES {
-        if let Ok(chart) = C::generate(seed, params) {
+    for _ in 0..MAX_ATTEMPTS {
+        let seed: Seed = rand::rng().random();
+        if let Ok(chart) = generate_reported::<C>(seed, params) {
             return (seed, chart);
         }
-        seed = seed.wrapping_add(1);
     }
 
-    panic!("Chart::generate failed after {MAX_RETRIES} attempts for params {params:?}");
+    panic!("Chart::generate failed for {MAX_ATTEMPTS} random seeds with params {params:?}");
 }
 
 /// Validates and applies [`Action::Hold`] for every ship.
@@ -86,102 +100,79 @@ pub fn hold_rounds<C: Chart>(chart: &mut C, rounds: Round) {
     }
 }
 
-/// Checks whether two [`ShipView`] values represent identical observable ship state.
-#[must_use]
-pub fn ship_views_eq(a: &ShipView, b: &ShipView) -> bool {
-    ALL_SHIPS
-        .iter()
-        .all(|&id| a.ship_position.get(id) == b.ship_position.get(id))
-        && a.ship_status == b.ship_status
-}
-
-/// Checks whether two [`SpectatorView`] values represent identical complete state.
-#[must_use]
-pub fn spectator_views_eq(a: &SpectatorView, b: &SpectatorView) -> bool {
-    let positions_eq = ALL_SHIPS
-        .iter()
-        .all(|&id| a.ship_position.get(id) == b.ship_position.get(id));
-
-    let views_eq = ALL_SHIPS
-        .iter()
-        .all(|&id| match (a.ship_views.get(id), b.ship_views.get(id)) {
-            (Some(va), Some(vb)) => ship_views_eq(va, vb),
-            (None, None) => true,
-            _ => false,
-        });
-
-    positions_eq && views_eq && a.events == b.events
-}
-
-/// Panics unless `a` and `b` expose the same round, outcome, weather seed, spectator view,
-/// sunken flags and per-ship views.
+/// Everything a [`Chart`] exposes through its API, captured at one moment.
 ///
-/// # Panics
-///
-/// Panics on the first observable difference between `a` and `b`.
-pub fn assert_charts_match<C: Chart>(a: &C, b: &C) {
-    assert_eq!(a.round(), b.round(), "round mismatch");
-    assert_eq!(a.outcome(), b.outcome(), "outcome mismatch");
-    assert_eq!(a.weather_seed(), b.weather_seed(), "weather_seed mismatch");
-    assert!(
-        spectator_views_eq(&a.spectator_view(), &b.spectator_view()),
-        "spectator_view mismatch"
-    );
-
-    for id in ALL_SHIPS {
-        assert_eq!(a.is_sunken(id), b.is_sunken(id), "is_sunken mismatch for {id:?}");
-        match (a.view_for(id), b.view_for(id)) {
-            (Some(va), Some(vb)) => assert!(ship_views_eq(&va, &vb), "view_for mismatch for {id:?}"),
-            (None, None) => {}
-            _ => panic!("view_for presence mismatch for {id:?}"),
-        }
-    }
-}
-
-/// Snapshot of observable state, used to prove that an operation did not mutate the [`Chart`].
-pub struct ChartSnapshot {
+/// Used to prove that two charts are observably identical (determinism) or that a call left a
+/// chart unchanged. The comparison names the first field that differs.
+pub struct Observed {
     round: Round,
     weather_seed: Seed,
     outcome: Option<Outcome>,
+    params: Params,
+    radius: u32,
+    corners: [Cell; 6],
+    terrain: Vec<(Cell, Option<Terrain>)>,
+    water_cells: Vec<Cell>,
+    clear_cells: Vec<Cell>,
     spectator: SpectatorView,
     views: Vec<Option<ShipView>>,
     sunken: [bool; 6],
 }
 
-impl ChartSnapshot {
-    /// Captures the current observable state of `chart`.
+impl Observed {
+    /// Captures the current observable state of `chart`, map included.
     #[must_use]
     pub fn capture<C: Chart>(chart: &C) -> Self {
+        let map = chart.map();
         Self {
             round: chart.round(),
             weather_seed: chart.weather_seed(),
             outcome: chart.outcome(),
+            params: chart.params(),
+            radius: map.radius(),
+            corners: map.corners(),
+            terrain: Cell::disc(Cell { q: 0, r: 0 }, map.radius())
+                .map(|cell| (cell, map.terrain(cell)))
+                .collect(),
+            water_cells: map.water_cells().collect(),
+            clear_cells: map.clear_cells().collect(),
             spectator: chart.spectator_view(),
             views: ALL_SHIPS.iter().map(|&id| chart.view_for(id)).collect(),
             sunken: ALL_SHIPS.map(|id| chart.is_sunken(id)),
         }
     }
 
-    /// Asserts that `chart` still matches this snapshot exactly.
+    /// Asserts that `self` and `other` are identical, field by field.
     ///
     /// # Panics
     ///
-    /// Panics if any field of `chart` changed since `capture`.
-    pub fn assert_unchanged<C: Chart>(&self, chart: &C) {
-        assert_eq!(self.round, chart.round(), "round mutated");
-        assert_eq!(self.weather_seed, chart.weather_seed(), "weather_seed mutated");
-        assert_eq!(self.outcome, chart.outcome(), "outcome mutated");
+    /// Panics on the first field that differs, naming it and prefixing `context`.
+    pub fn assert_same(&self, other: &Self, context: &str) {
+        assert_eq!(self.round, other.round, "{context}: round differs");
+        assert_eq!(self.weather_seed, other.weather_seed, "{context}: weather_seed differs");
+        assert_eq!(self.outcome, other.outcome, "{context}: outcome differs");
+        assert_eq!(self.params, other.params, "{context}: params differ");
+        assert_eq!(self.radius, other.radius, "{context}: map radius differs");
+        assert_eq!(self.corners, other.corners, "{context}: map corners differ");
+        assert!(self.terrain == other.terrain, "{context}: map terrain differs");
         assert!(
-            spectator_views_eq(&self.spectator, &chart.spectator_view()),
-            "spectator_view mutated"
+            self.water_cells == other.water_cells,
+            "{context}: map water_cells order differs"
         );
-        for (idx, &id) in ALL_SHIPS.iter().enumerate() {
-            assert_eq!(self.sunken[idx], chart.is_sunken(id), "is_sunken mutated for {id:?}");
-            match (&self.views[idx], &chart.view_for(id)) {
-                (Some(before), Some(after)) => assert!(ship_views_eq(before, after), "view_for mutated for {id:?}"),
-                (None, None) => {}
-                _ => panic!("view_for presence mutated for {id:?}"),
-            }
+        assert!(
+            self.clear_cells == other.clear_cells,
+            "{context}: map clear_cells order differs"
+        );
+        assert_eq!(self.spectator, other.spectator, "{context}: spectator_view differs");
+        for (idx, id) in ALL_SHIPS.iter().enumerate() {
+            assert_eq!(
+                self.sunken[idx], other.sunken[idx],
+                "{context}: is_sunken differs for {id:?}"
+            );
+            assert_eq!(
+                self.views[idx], other.views[idx],
+                "{context}: view_for differs for {id:?}"
+            );
         }
     }
 }

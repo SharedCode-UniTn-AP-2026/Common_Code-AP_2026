@@ -1,4 +1,4 @@
-use super::helpers::{generate_with, sample_params};
+use super::helpers::{generate_reported, generate_with, sample_params};
 use crate::Chart;
 use geometry::Map;
 use shared::{Params, Seed};
@@ -27,7 +27,7 @@ fn differs_from_generation_seed<C: Chart>(chart: &C, seed: Seed) {
 
 /// Panics if generating from the weather seed reproduces both the same water and the same weather seed.
 fn does_not_replay_generation_stream<C: Chart>(chart: &C, params: &Params) {
-    let Ok(other) = C::generate(chart.weather_seed(), params) else {
+    let Ok(other) = generate_reported::<C>(chart.weather_seed(), params) else {
         return;
     };
     let same_water = chart.map().water_cells().eq(other.map().water_cells());
