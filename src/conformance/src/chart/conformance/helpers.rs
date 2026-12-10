@@ -89,17 +89,6 @@ pub fn hold_round<C: Chart>(chart: &mut C) -> Vec<Report> {
     chart.advance_round()
 }
 
-/// Plays `rounds` rounds where every ship holds.
-///
-/// # Panics
-///
-/// Panics if `Hold` is rejected for any ship.
-pub fn hold_rounds<C: Chart>(chart: &mut C, rounds: Round) {
-    for _ in 0..rounds {
-        hold_round(chart);
-    }
-}
-
 /// Everything a [`Chart`] exposes through its API, captured at one moment.
 ///
 /// Used to prove that two charts generated from the same seed are observably identical

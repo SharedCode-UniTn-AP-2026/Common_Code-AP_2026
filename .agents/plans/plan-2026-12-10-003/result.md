@@ -194,3 +194,23 @@ The brief planned a drop guard that prints the seed only when a test panics. Imp
 
 - `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
 - No test run (no `Chart` available).
+
+## Step 6 — `learn`
+
+### Changes (`learn.rs`, `helpers.rs`)
+
+- Removed `ignores_unknown_ship` (decision 10); the public doc says learning for an out-of-roster ship is unspecified and not tested.
+- `records_clues` + `never_forgets_clues` → `records_and_keeps_clues`: one chart; checks the first clue after learning it, then both after learning a second (**Main 3.2**, **Main 10.5**).
+- `does_not_count_as_full_clues` → `learned_clues_do_not_change_ranking`: two charts from one seed, only one is taught a clue, both play 3 hold rounds; the outcomes must be present and equal (**Main 10.5** Ranking).
+- Removed the `chart_and_clue` helper; `universal_true_clue` documents why a Chart never issues it (**Main 4.1**).
+- `hold_rounds` moved from `helpers.rs` into `learn.rs` (single user).
+
+### Bugs the tests catch
+
+- A Chart whose `learn` replaces the clue set instead of adding to it: `records_and_keeps_clues`.
+- A Chart that credits learned clues in the ranking, or reorders the ranking because of them (e.g. ranks by total clues held): `learned_clues_do_not_change_ranking` (before, a reordering with all counts at zero passed).
+
+### Validation
+
+- `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
+- No test run (no `Chart` available).

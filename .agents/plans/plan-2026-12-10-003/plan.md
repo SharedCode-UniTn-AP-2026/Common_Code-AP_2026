@@ -186,6 +186,12 @@ Every test cites Main §2.3 (the step it checks) or §10.1.
 6. **`is_sunken`** keeps `nobody_starts_sunk` (**Main 5.2**).
 7. Remaining `validate` checks keep their logic, with citations: `AskClue` needs mooring (**Main 5.3**), `BreakAlliance` needs an alliance (**Main 5.7**), `Hold` always legal (**Main 5.3**), `Declare` legal at any time (**Main 6.6**).
 ## Step 6 — `learn`
+
+1. **Remove `ignores_unknown_ship`** (decision 10). The public doc says that `learn` with an out-of-roster `to` is unspecified and not tested.
+2. **Merge `records_clues` and `never_forgets_clues`** into `records_and_keeps_clues` on one chart: after learning a first clue the ship holds it; after learning a second it holds both (**Main 3.2**: a Clue is kept for the rest of the game; **Main 10.5** Clues: the set never shrinks). Before, `never_forgets_clues` already re-checked what `records_clues` checked, on a second chart.
+3. **`does_not_count_as_full_clues` → `learned_clues_do_not_change_ranking`**, the literal **Main 10.5** Ranking property ("ranks exactly where it would have without them"): two charts from one seed, the learner is sent a true clue on one only, both play `cap` hold rounds, and the two outcomes must be equal and present. Before, it asserted `full_clues == 0` for everyone, which a Chart could pass while still reordering the ranking.
+4. **`hold_rounds` moves from `helpers.rs` into `learn.rs`** (single user after step 3).
+5. The test clue (`Within` the origin, radius `archipelago_radius + 1`) holds for every cell; its doc says a Chart never issues it, because a Clue that rules out nothing cannot help narrow the sea to one cell (**Main 4.1**).
 ## Step 7 — `all`
 
 Steps 1–7 follow the per-test verdicts and Key Decisions above. Each step's detail is written here before that step starts.
