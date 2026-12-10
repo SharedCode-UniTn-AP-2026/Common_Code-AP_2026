@@ -24,7 +24,7 @@ const ORIGIN: Cell = Cell { q: 0, r: 0 };
 /// Panics if the map violates any structural invariant from the Main/Protocol documents.
 pub fn map<C: Chart>() {
     for params in sample_params() {
-        let (_, chart) = generate_with::<C>(&params, 10_000);
+        let (_, chart) = generate_with::<C>(&params);
         let map = chart.map();
         let terrain = terrain_of_all_cells(map);
 

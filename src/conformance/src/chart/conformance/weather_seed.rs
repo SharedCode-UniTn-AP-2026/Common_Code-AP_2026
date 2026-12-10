@@ -10,7 +10,7 @@ use shared::{Params, Seed};
 /// Panics if the weather seed equals the generation seed, or replays the generation RNG stream.
 pub fn weather_seed<C: Chart>() {
     for params in sample_params() {
-        let (seed, chart) = generate_with::<C>(&params, 10_000);
+        let (seed, chart) = generate_with::<C>(&params);
         differs_from_generation_seed(&chart, seed);
         does_not_replay_generation_stream(&chart, &params);
     }

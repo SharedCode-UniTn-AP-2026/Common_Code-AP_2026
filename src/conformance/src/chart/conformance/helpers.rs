@@ -31,23 +31,26 @@ pub fn sample_params() -> [Params; 3] {
     ]
 }
 
+/// Maximum number of seeds [`generate_with`] tries before giving up.
+const MAX_RETRIES: u32 = 10_000;
+
 /// Generates a [`Chart`] with the given [`Params`], retrying across sequential seeds
-/// until generation succeeds or `max_retries` is exhausted.
+/// until generation succeeds or [`MAX_RETRIES`] is exhausted.
 ///
 /// # Panics
 ///
-/// Panics if generation still fails after `max_retries` attempts.
-pub fn generate_with<C: Chart>(params: &Params, max_retries: u32) -> (Seed, C) {
+/// Panics if generation still fails after [`MAX_RETRIES`] attempts.
+pub fn generate_with<C: Chart>(params: &Params) -> (Seed, C) {
     let mut seed: Seed = rand::rng().random();
 
-    for _ in 0..max_retries {
+    for _ in 0..MAX_RETRIES {
         if let Ok(chart) = C::generate(seed, params) {
             return (seed, chart);
         }
         seed = seed.wrapping_add(1);
     }
 
-    panic!("Chart::generate failed after {max_retries} attempts for params {params:?}");
+    panic!("Chart::generate failed after {MAX_RETRIES} attempts for params {params:?}");
 }
 
 /// Validates and applies [`Action::Hold`] for every ship.

@@ -32,7 +32,7 @@ fn universal_true_clue(radius: u32) -> Clue {
 
 /// Generates a chart together with a clue that is true on it.
 fn chart_and_clue<C: Chart>(params: &Params) -> (C, Clue) {
-    let (_, chart) = generate_with::<C>(params, 10_000);
+    let (_, chart) = generate_with::<C>(params);
     (chart, universal_true_clue(params.archipelago_radius))
 }
 

@@ -12,7 +12,7 @@ use views::ShipStatus;
 /// or fails on out-of-roster [`ShipId`] values.
 pub fn view_for<C: Chart>() {
     let params = Params::default();
-    let (_, chart) = generate_with::<C>(&params, 10_000);
+    let (_, chart) = generate_with::<C>(&params);
 
     unknown_ship_has_no_view(&chart);
     ships_start_afloat_on_their_corner(&chart, &params);

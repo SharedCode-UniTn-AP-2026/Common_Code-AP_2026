@@ -25,7 +25,7 @@ pub fn advance_round<C: Chart>() {
 
 /// Generates a chart long enough for [`ROUNDS`] rounds.
 fn fresh_chart<C: Chart>() -> C {
-    generate_with::<C>(&Params::default().with_round_cap(ROUNDS), 10_000).1
+    generate_with::<C>(&Params::default().with_round_cap(ROUNDS)).1
 }
 
 /// Everyone holds, except `declarer` who declares (wrongly); returns the reports of the round.
@@ -73,7 +73,7 @@ fn broadcasts_wrong_declare<C: Chart>() {
 /// Panics if two charts from the same seed diverge when fed the same actions.
 fn is_deterministic<C: Chart>() {
     let params = Params::default().with_round_cap(6);
-    let (seed, mut a) = generate_with::<C>(&params, 10_000);
+    let (seed, mut a) = generate_with::<C>(&params);
     let mut b = C::generate(seed, &params).expect("same seed must succeed deterministically");
 
     for (round, &declarer) in (1..=3).zip(&ALL_SHIPS[1..]) {

@@ -137,13 +137,13 @@ fn fails_when_unsolvable<C: Chart>() {
 
 /// Panics if the default [`Params`] never generate a [`Chart`], even after many seeds.
 fn succeeds_with_default_params<C: Chart>() {
-    let _ = generate_with::<C>(&Params::default(), 10_000);
+    generate_with::<C>(&Params::default());
 }
 
 /// Panics if generating twice with the same `(seed, params)` gives observably different charts.
 fn is_deterministic<C: Chart>() {
     let params = Params::default();
-    let (seed, first) = generate_with::<C>(&params, 10_000);
+    let (seed, first) = generate_with::<C>(&params);
     let second = C::generate(seed, &params).expect("same seed must succeed deterministically");
     assert_charts_match(&first, &second);
 }

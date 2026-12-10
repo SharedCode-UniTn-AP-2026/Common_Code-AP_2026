@@ -9,7 +9,7 @@ use shared::Params;
 ///
 /// Panics if the spectator view misplaces a ship or disagrees with a ship's own view.
 pub fn spectator_view<C: Chart>() {
-    let (_, chart) = generate_with::<C>(&Params::default(), 10_000);
+    let (_, chart) = generate_with::<C>(&Params::default());
 
     shows_every_ship_on_its_corner(&chart);
     embeds_each_ships_own_view(&chart);

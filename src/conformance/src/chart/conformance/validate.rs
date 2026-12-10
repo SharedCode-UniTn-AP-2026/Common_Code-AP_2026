@@ -11,7 +11,7 @@ use views::Rejection;
 /// Panics if `validate` mutates state, accepts illegal actions, rejects legal ones,
 /// or panics on unknown ships.
 pub fn validate<C: Chart>() {
-    let (_, chart) = generate_with::<C>(&Params::default(), 10_000);
+    let (_, chart) = generate_with::<C>(&Params::default());
 
     rejects_unknown_ship(&chart);
     rejects_ask_clue_when_not_moored(&chart);

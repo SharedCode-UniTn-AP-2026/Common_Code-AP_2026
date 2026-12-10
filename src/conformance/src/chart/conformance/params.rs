@@ -8,7 +8,7 @@ use crate::Chart;
 /// Panics if the returned parameters differ from the ones used for generation.
 pub fn params<C: Chart>() {
     for params in sample_params() {
-        let (_, chart) = generate_with::<C>(&params, 10_000);
-        assert_eq!(chart.params(), params, "Params should be the same through generate");
+        let (_, chart) = generate_with::<C>(&params);
+        assert_eq!(chart.params(), params, "params must round-trip through generate");
     }
 }

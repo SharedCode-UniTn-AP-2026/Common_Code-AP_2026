@@ -14,14 +14,14 @@ pub fn round<C: Chart>() {
 
 /// Panics unless a freshly generated chart is at round 1.
 fn starts_at_one<C: Chart>() {
-    let (_, chart) = generate_with::<C>(&Params::default(), 10_000);
+    let (_, chart) = generate_with::<C>(&Params::default());
     assert_eq!(chart.round(), 1, "initial round must be 1");
 }
 
 /// Panics unless each `advance_round` moves `round` up by exactly one.
 fn advances_by_one_per_round<C: Chart>() {
     let cap = 5;
-    let (_, mut chart) = generate_with::<C>(&Params::default().with_round_cap(cap), 10_000);
+    let (_, mut chart) = generate_with::<C>(&Params::default().with_round_cap(cap));
 
     for expected in 1..=cap {
         assert_eq!(chart.round(), expected);

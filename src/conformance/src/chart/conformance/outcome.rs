@@ -18,7 +18,7 @@ pub fn outcome<C: Chart>() {
 
 /// Generates a chart that ends after [`CAP`] rounds.
 fn capped_chart<C: Chart>() -> C {
-    generate_with::<C>(&Params::default().with_round_cap(CAP), 1000).1
+    generate_with::<C>(&Params::default().with_round_cap(CAP)).1
 }
 
 /// Panics unless a fresh chart has no outcome.
