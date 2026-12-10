@@ -4,54 +4,14 @@ use shared::ShipId;
 use std::time::Instant;
 
 use crate::{
-    api::admiralty::{AdmiraltyChannelManager, OpenRound, admirality::AdmiraltyMessageManager},
-    channels::channel_management::*,
+    api::admiralty::{AdmiraltyChannelManager, OpenRound, admirality_definitions::AdmiraltyMessageManager},
     messages::{
         communication_utils::CommsOutcome,
         message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
     },
 };
 
-impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyChannelManager<T> {
-    /// Sends a message to every ship.
-    ///
-    /// If a ship results "disconnected" it gets removed from the BTreeMap of memorized (ShipId, AdmiraltyToShipChannel).
-    fn broadcast_to_ship(&mut self, message: AdmiraltyToShip<T>) {
-        let open_round = OpenRound::starting_now(&message);
-        let mut disconneted_ships: Vec<ShipId> = vec![];
-        for (id, channel) in &self.ship_channels {
-            match channel.tx.try_send(message.clone()) {
-                Ok(()) => {
-                    if let Some(open_round) = open_round {
-                        self.open_rounds.insert(*id, open_round);
-                    }
-                }
-                Err(e) => match e {
-                    TrySendError::Full(_) => {
-                        //Change to logging
-                        println!("Channel to ship {id:?} is full. Message dropped.");
-                    }
-                    TrySendError::Disconnected(_) => {
-                        println!("Channel to ship {id:?} is disconnected.");
-                        // Remove the ship from the channel organizer if the channel is disconnected
-                        disconneted_ships.push(*id);
-                    }
-                },
-            }
-        }
-        for id in disconneted_ships {
-            self.remove_ship(id);
-        }
-    }
-
-    /// Sends a message to a ship.
-    ///
-    /// If a ship results "disconnected" it gets removed from the BTreeMap of memorized (ShipId, AdmiraltyToShipChannel).
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(None)` : Message sent
-    /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
-    /// - `CommsOutcome::NonExistent` : Message could not be sent because either the ShipId has never existed or the corresponding ship has been disconnected
+impl<T: Map + Clone + PartialEq + Send> AdmiraltyMessageManager<T> for AdmiraltyChannelManager<T> {
     fn send_to_ship(&mut self, ship_id: ShipId, message: AdmiraltyToShip<T>) -> CommsOutcome<AdmiraltyToShip<T>> {
         if let Some(channel) = self.ship_channels.get(&ship_id) {
             let open_round = OpenRound::starting_now(&message);
@@ -73,22 +33,11 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
                 }
             }
         } else {
-            println!(
-                "Tried to send message to ship with the non-existing id : {:?}. ",
-                ship_id
-            );
+            println!("Tried to send message to ship with the non-existing id : {ship_id:?}. ");
             CommsOutcome::NonExistent
         }
     }
 
-    /// Recieves the submission of a ship for its open round.
-    ///
-    /// If a ship results "disconnected" it gets removed from the `BTreeMap` of memorized (`ShipId`, `AdmiraltyToShipChannel`).
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(message)` : First submission for the open round. One already queued when the deadline passes is still accepted
-    /// - `CommsOutcome::TimeOut` : The deadline has passed, or no round is open for this ship
-    /// - `CommsOutcome::NonExistent` : Message could not be recieved because either the `ShipId` has never existed or the corresponding ship has been disconnected
     fn receive_from_ship(&mut self, ship_id: ShipId) -> CommsOutcome<ShipToAdmiralty> {
         let Some(channel) = self.ship_channels.get(&ship_id) else {
             println!("Tried to receive message from ship with the non-existing id : {ship_id:?}. ");
@@ -116,12 +65,6 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
         }
     }
 
-    /// Sends a message to the cartographer.
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(None)` : Message sent
-    /// - `CommsOutcome::Full` : Message could not be sent because the channel is full
-    /// - `CommsOutcome::NonExistent` : The cartographer has disconnected
     fn send_to_cartographer(&mut self, message: AdmiraltyToCartographer) -> CommsOutcome<AdmiraltyToCartographer> {
         let Some(channel) = &self.cartographer_channel else {
             return CommsOutcome::NonExistent;
@@ -136,12 +79,6 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
         }
     }
 
-    /// Returns the next queued message from the cartographer without waiting.
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(Some(message))` : Message recieved
-    /// - `CommsOutcome::Success(None)` : No message is queued
-    /// - `CommsOutcome::NonExistent` : The cartographer has disconnected
     fn try_receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty> {
         let Some(channel) = &self.cartographer_channel else {
             return CommsOutcome::NonExistent;
@@ -153,12 +90,7 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
         }
     }
 
-    /// Blocks until the cartographer sends a message.
-    ///
-    /// # Returns
-    /// - `CommsOutcome::Success(Some(message))` : Message recieved
-    /// - `CommsOutcome::NonExistent` : The cartographer has disconnected, so the game should resume
-    fn wait_for_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty> {
+    fn wait_receive_from_cartographer(&mut self) -> CommsOutcome<CartographerToAdmiralty> {
         let Some(channel) = &self.cartographer_channel else {
             return CommsOutcome::NonExistent;
         };
@@ -169,7 +101,7 @@ impl<T: Map + Clone + PartialEq + Eq> AdmiraltyMessageManager<T> for AdmiraltyCh
     }
 }
 
-impl<T: Map + Clone + PartialEq + Eq> AdmiraltyChannelManager<T> {
+impl<T: Map + Clone + PartialEq + Send> AdmiraltyChannelManager<T> {
     fn disconnect_cartographer<M>(&mut self) -> CommsOutcome<M> {
         println!("Channel to cartographer is disconnected. The game continues without it.");
         self.cartographer_channel = None;

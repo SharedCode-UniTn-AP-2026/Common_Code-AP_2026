@@ -1,10 +1,12 @@
-/// The possible endings of the game for a ship.
+/// # Ship end reason
+///
+/// Describes why a Ship's participation in the game ended.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum EndReason {
-    /// The ship is sunk.
+    /// The Ship sank.
     Sunk,
-    /// The ship correctly declared a treasure.
+    /// The Ship correctly declared the Treasure's location.
     Declared,
-    /// The rounds are over.
+    /// The configured round limit was reached.
     RoundCap,
 }

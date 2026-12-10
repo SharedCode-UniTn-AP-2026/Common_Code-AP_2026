@@ -13,5 +13,9 @@ pub trait CapacityManager {
     ///
     /// This capacity applies to the channels connecting the Admiralty
     /// with the Ships and the Cartographer.
+    ///
+    /// # Returns
+    ///
+    /// The configured channel buffer capacity.
     fn get_channel_capacity(&self) -> usize;
 }

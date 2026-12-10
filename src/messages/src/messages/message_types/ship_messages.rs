@@ -1,16 +1,24 @@
 use geometry::Map;
-use shared::*;
+use shared::{Params, Round, Seed, ShipId, TurnToken};
+use views::{Event, Rejection, ShipView};
 
-use crate::messages::info_types::{Action, Delivered, EndReason, Event, Letter, Outcome, Rejection};
+use crate::messages::info_types::{Action, Delivered, EndReason, Letter, Outcome};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// # Ship-to-Admiralty messages
+///
+/// Messages sent by a Ship to the Admiralty as part of the communication
+/// protocol.
+///
+/// A Ship submits its action and outgoing letters through [`ShipToAdmiralty::Submit`].
+/// This message type implements [`Send`].
+#[derive(Debug, PartialEq, Clone)]
 pub enum ShipToAdmiralty {
     /// Submits the Ship's action and outgoing letters for the current round.
     Submit {
         /// Round number for which the submission is intended.
         round: Round,
 
-        /// Token received in RoundOpen, used to validate the submission.
+        /// Token received in `RoundOpen`, used to validate the submission.
         token: TurnToken,
 
         /// Action the Ship intends to perform during the round.
@@ -21,35 +29,18 @@ pub enum ShipToAdmiralty {
     },
 }
 
-impl ShipToAdmiralty {
-    pub fn check_letter_validity(&self) -> Option<Rejection> {
-        match self {
-            ShipToAdmiralty::Submit {
-                token: _token,
-                round: _round,
-                action: _action,
-                outbox,
-            } => {
-                if outbox.len() > 3 {
-                    return Some(Rejection::TooMuchMail);
-                }
-                for letter in outbox {
-                    if letter.clues.len() > 4 {
-                        return Some(Rejection::TooManyClues);
-                    }
-                    if letter.text.len() > 256 {
-                        return Some(Rejection::TooManyChars);
-                    }
-                }
-                None
-            }
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Eq> {
-    /// Initializes a Ship before the first round begins, this is always the first message received by a Ship.
+/// # Admiralty-to-Ship messages
+///
+/// Messages sent by the Admiralty to a Ship during initialization, turn
+/// processing, and game completion.
+///
+/// The map type `T` must implement [`Map`], [`Clone`], [`PartialEq`], and [`Send`].
+/// This message type implements [`Send`].
+#[derive(Debug, PartialEq)]
+pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Send> {
+    /// Initializes a Ship before the first round begins.
+    ///
+    /// This is always the first message received by a Ship.
     Welcome {
         /// Unique identifier assigned to the receiving Ship.
         ship: ShipId,
@@ -59,11 +50,15 @@ pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Eq> {
 
         /// Game parameters defining the numerical rules.
         params: Params,
+        /// Map of the game world.
         map: T,
+        /// Seed used to generate the weather for the game.
         weather_seed: Seed,
     },
 
-    /// Notifies a Ship that a new round has started.
+    /// Opens a round for a Ship.
+    ///
+    /// The deadline is measured from the time this message is sent.
     RoundOpen {
         /// Number of the newly opened round.
         round: Round,
@@ -79,12 +74,11 @@ pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Eq> {
     },
 
     /// Reports the results of a completed round.
+    ///
+    /// The included view, events, letters, and rejection apply only to this recipient.
     RoundResult {
         /// Number of the completed round.
         round: Round,
-
-        /// Updated game state visible to the receiving Ship.
-        view: ShipView,
 
         /// Events the receiving Ship is allowed to observe.
         events: Vec<Event>,
@@ -93,10 +87,12 @@ pub enum AdmiraltyToShip<T: Map + Clone + PartialEq + Eq> {
         inbox: Vec<Delivered>,
 
         /// Rejection reasons associated with invalid submissions or actions.
-        rejected: Rejection,
+        rejected: Option<Rejection>,
     },
 
-    /// Notifies a Ship that its participation in the game has ended, the Ship must terminate its execution after receiving it.
+    /// Notifies a Ship that its participation in the game has ended.
+    ///
+    /// After receiving this message, the Ship must terminate its execution.
     GameOver {
         /// Round in which the Ship's participation ended.
         round: Round,
