@@ -9,13 +9,13 @@ use rand::RngExt;
 use shared::{Params, Round, Seed, ShipId};
 use std::any::type_name;
 use std::collections::BTreeMap;
-use views::{Event, Report, ShipStatus, ShipView, SpectatorView};
+use views::{Report, ShipStatus, ShipView, SpectatorView};
 
 /// All six valid [`ShipId`] values in corner order (`0..6`).
 pub const ALL_SHIPS: [ShipId; 6] = [ShipId(0), ShipId(1), ShipId(2), ShipId(3), ShipId(4), ShipId(5)];
 
 /// Real positions of every ship, taken from the spectator view (`None` once sunk).
-type Positions = BTreeMap<ShipId, Option<Cell>>;
+pub type Positions = BTreeMap<ShipId, Option<Cell>>;
 
 /// A few valid [`Params`] covering the default, no obstacles, and a small crowded sea.
 #[must_use]
@@ -197,7 +197,8 @@ pub fn assert_views_consistent<C: Chart>(chart: &C) {
 }
 
 /// Collects every ship's real position from the spectator view.
-fn actual_positions<C: Chart>(chart: &C) -> Positions {
+#[must_use]
+pub fn actual_positions<C: Chart>(chart: &C) -> Positions {
     let sv = chart.spectator_view();
     ALL_SHIPS.iter().map(|&id| (id, *sv.ship_position.get(id))).collect()
 }
@@ -260,70 +261,4 @@ fn assert_own_status<C: Chart>(
         "ship {viewer:?} position disagrees with spectator_view"
     );
     (*position, *ally)
-}
-
-/// Checks that [`Report`] recipients emitted by `advance_round` respect visibility and
-/// broadcast rules.
-///
-/// # Panics
-///
-/// Panics if a report leaks an event to a ship outside its permitted recipients.
-pub fn assert_reports_no_leak<C: Chart>(chart: &C, reports: &[Report]) {
-    for report in reports {
-        match &report.event {
-            Event::Declared { .. } | Event::AllianceFormed { .. } | Event::AllianceBroken { .. } => {
-                assert_reaches_afloat_ships(chart, report);
-            }
-            Event::Fired { target, .. } => assert_fired_recipients(chart, report, *target),
-            Event::Hit { .. }
-            | Event::Missed { .. }
-            | Event::Inherited { .. }
-            | Event::Moored { .. }
-            | Event::Repaired { .. }
-            | Event::Visitors { .. }
-            | Event::Answered { .. } => assert_single_recipient(report),
-            _ => {}
-        }
-    }
-}
-
-/// Panics if a global event misses an afloat ship.
-fn assert_reaches_afloat_ships<C: Chart>(chart: &C, report: &Report) {
-    for &id in &ALL_SHIPS {
-        assert!(
-            chart.is_sunken(id) || report.to.contains(&id),
-            "global event {:?} missing afloat ship {id:?}",
-            report.event
-        );
-    }
-}
-
-/// Panics unless `target` is told about being fired upon and only ships that can see it are told too.
-fn assert_fired_recipients<C: Chart>(chart: &C, report: &Report, target: ShipId) {
-    assert!(
-        report.to.contains(&target) || chart.is_sunken(target),
-        "victim {target:?} must receive Fired"
-    );
-
-    let positions = actual_positions(chart);
-    let Some(target_pos) = positions[&target] else {
-        return;
-    };
-    for &id in report.to.iter().filter(|&&id| id != target && !chart.is_sunken(id)) {
-        let viewer_pos = positions[&id].expect("afloat recipient must have position");
-        assert!(
-            visible(chart.map(), viewer_pos, target_pos, chart.params().vision_range),
-            "Fired leaked to {id:?} which cannot see {target:?}"
-        );
-    }
-}
-
-/// Panics if a private event went to more than one ship.
-fn assert_single_recipient(report: &Report) {
-    assert!(
-        report.to.len() <= 1,
-        "private event {:?} sent to multiple ships: {:?}",
-        report.event,
-        report.to
-    );
 }

@@ -137,3 +137,29 @@ The brief planned a drop guard that prints the seed only when a test panics. Imp
 
 - `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
 - No test run (no `Chart` available).
+
+## Step 4 — `advance_round`
+
+### Changes
+
+- `advance_round.rs`:
+  - `reports_respect_visibility` + `keeps_views_consistent` → `reports_and_views_stay_consistent`: one chart, both checks after each of 5 hold rounds (two generations become one). Doc states the hold-only limitation.
+  - `broadcasts_wrong_declare`: unchanged logic; cites **Main 6.6**.
+  - `is_deterministic`: `assert_eq!(reports_a, reports_b)` replaces the length/recipient/event comparison; cites **Main 10.1**.
+  - `assert_reports_no_leak` and its three private helpers moved here from `helpers.rs` (single user). The `_ => {}` arm is replaced by an explicit `StruckRock | Sunk` arm with the reason they are unchecked; `Event` is not `#[non_exhaustive]`, so a new variant now fails to compile instead of being skipped. `assert_single_recipient` keeps `<= 1`, now documented (**Main 5.6**).
+- `helpers.rs`: `Positions` and `actual_positions` are now `pub` (used by `advance_round.rs` and `assert_views_consistent`); `Event` import removed.
+
+### Bugs the tests catch
+
+- A Chart that sends a private event (e.g. `Moored`) to several ships, or a `Declared` to only some: `reports_and_views_stay_consistent`, `broadcasts_wrong_declare`.
+- A Chart whose reports depend on `HashMap` order: `is_deterministic` (now compares whole reports, including any field added to `Report` later).
+- Added to `Event` without updating this suite: compile error in `assert_reports_no_leak` (before, silently skipped).
+
+### Known gap found, not fixed
+
+- `assert_fired_recipients` lets an onlooker receive `Fired` only if *its own* cell sees the victim. **Main 5.7** gives allies each other's sight, so a correct Chart that tells an onlooker's ally would fail it. Unreachable today (no scenario fires), so left as is; to fix when firing scenarios are added.
+
+### Validation
+
+- `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
+- No test run (no `Chart` available).

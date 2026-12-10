@@ -168,6 +168,13 @@ Every test cites Main §2.3 (the step it checks) or §10.1.
    - `holding_does_not_advance_the_round`: keep the round check (**Protocol 8**: only `advance_round` advances the round); drop the `outcome` check, which cannot fail without `advance_round`.
    - `wrong_declare_does_not_end_the_game`: the game end is detected in `advance_round` (**Protocol 8.2**), so checking `outcome()` right after `apply` passes even for a Chart that ends the game on any Declare. Now plays the whole round (ship 0 declares on its corner, the others hold), checks `outcome()` after `apply` and after `advance_round`. Cite **Main 6.6** and **Main 2.3** step 7 (the Treasure is never a corner).
 ## Step 4 — `advance_round`
+
+1. **Merge `reports_respect_visibility` and `keeps_views_consistent`** into one run (`reports_and_views_stay_consistent`): they played the same 5 hold rounds on two charts. Ownership: `advance_round` is the method changing state between checks (same reasoning as `apply` in step 3); `view_for` keeps the fresh-chart check. Limitation documented: with everyone holding, nothing moves and few events fire, so this mostly checks that views stay put; meaningful movement is new coverage (out of scope).
+2. **`assert_reports_no_leak` moves from `helpers.rs` into `advance_round.rs`**: it has one user (helpers rule). `actual_positions` stays in `helpers.rs` (shared with `assert_views_consistent`).
+3. **Its `_ => {}` arm becomes explicit**: `Event` is not `#[non_exhaustive]`, so the match lists `StruckRock` and `Sunk` by name, with a comment saying why they are not checked (their cell is gone once the ship sinks, **Main 5.6**). A new `Event` variant then fails to compile instead of being skipped silently.
+4. **`assert_single_recipient` keeps `<= 1`**, now documented: a private event's recipient may have sunk later in the same round and receives nothing (**Main 5.6**).
+5. **`is_deterministic` compares whole reports with `assert_eq!`** (`Report` derives `PartialEq + Debug`) instead of length, recipients and events separately.
+6. Citations: **Main 5.5** (who is told what), **Main 6.6** (declarations are announced to all), **Main 10.1** / **Main 10.5** Determinism.
 ## Step 5 — `spectator_view`, `view_for`, `is_sunken`, `validate`
 ## Step 6 — `learn`
 ## Step 7 — `all`
