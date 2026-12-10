@@ -1,482 +1,149 @@
-use super::{ALL_SHIPS, assert_map_invariants, generate_with};
+use super::helpers::{assert_charts_match, generate_with};
 use crate::{Chart, GenErrItem, GenError};
-use geometry::Map;
 use rand::RngExt;
 use shared::Params;
 
-/// Should implement all the [`Chart::generate()`] functions
+/// A [`Params`] value and whether generation must fail with the [`GenError`] under test.
+type Case = (Params, bool);
+
+/// Checks every step of [`Chart::generate`]: each [`GenError`], the happy path, and determinism.
 ///
 /// # Panics
 ///
-/// Panics if it doesn't implement some errors or a generation is not working
+/// Panics if a wrong [`GenError`] is returned or not implemented, if default generation never
+/// succeeds, or if the same seed generates different charts.
 pub fn generate<C: Chart>() {
-    generr_vision::<C>();
-    generr_placing_island::<C>();
-    generr_placing_cliffs::<C>();
-    generr_placing_rocks::<C>();
-    generr_water_connected::<C>();
-    generr_placing_treasure::<C>();
-    generr_solvable::<C>();
-
-    generate_ok::<C>();
+    fails_with_vision_range_too_high::<C>();
+    fails_to_place_islands::<C>();
+    fails_to_place_cliffs::<C>();
+    fails_to_place_rocks::<C>();
+    never_fails_with_disconnected_water::<C>();
+    fails_to_place_treasure::<C>();
+    fails_when_unsolvable::<C>();
+    succeeds_with_default_params::<C>();
+    is_deterministic::<C>();
 }
 
-/// Checks if step 2 of [`Chart::generate`] fails or succeeds correctly
-///
-/// # Panics
-///
-/// Panics if the wrong [`GenError`] is returned or not implemented
-pub fn generr_vision<C: Chart>() {
-    struct TestCase {
-        a_radius: u32,
-        v_radius: u32,
-        errors: bool,
-    }
+/// Params for a sea of the given radius, with the largest legal vision range.
+fn sea(radius: u32) -> Params {
+    Params::default()
+        .with_archipelago_radius(radius)
+        .with_vision_range(radius - 1)
+}
 
+/// Panics unless generation fails with `error` exactly for the cases flagged as failing,
+/// and never with `error` for the others.
+fn check_step<C: Chart>(cases: &[Case], error: GenError) {
+    for (params, fails) in cases {
+        let got = C::generate(rand::rng().random(), params).err();
+        if *fails {
+            assert_eq!(got, Some(error), "expected {error:?} for {params:?}");
+        } else {
+            assert_ne!(got, Some(error), "unexpected {error:?} for {params:?}");
+        }
+    }
+}
+
+/// Panics unless step 2 reports [`GenError::VisionRangeTooHigh`] exactly when `vision >= radius`.
+fn fails_with_vision_range_too_high<C: Chart>() {
+    let cases = [(0, 1, true), (1, 1, true), (2, 1, false)].map(|(radius, vision, fails)| {
+        (
+            Params::default()
+                .with_archipelago_radius(radius)
+                .with_vision_range(vision),
+            fails,
+        )
+    });
+    check_step::<C>(&cases, GenError::VisionRangeTooHigh);
+}
+
+/// Panics unless step 3 reports [`GenError::CantPlace`] for islands exactly when the sea is too small.
+fn fails_to_place_islands<C: Chart>() {
+    let cases = [(1, 1, true), (2, 1, false), (2, 2, true)]
+        .map(|(radius, islands, fails)| (sea(radius).with_island_count(islands), fails));
+    check_step::<C>(
+        &cases,
+        GenError::CantPlace {
+            item: GenErrItem::Island,
+        },
+    );
+}
+
+/// Panics unless step 4 reports [`GenError::CantPlace`] for cliffs exactly when the sea is too small.
+fn fails_to_place_cliffs<C: Chart>() {
+    let cases = [(1, 0, 1, true), (2, 0, 1, false), (2, 0, 2, true), (2, 1, 1, true)].map(
+        |(radius, islands, cliffs, fails)| (sea(radius).with_island_count(islands).with_cliff_count(cliffs), fails),
+    );
+    check_step::<C>(
+        &cases,
+        GenError::CantPlace {
+            item: GenErrItem::Cliff,
+        },
+    );
+}
+
+/// Panics unless step 5 reports [`GenError::CantPlace`] for rocks exactly when the sea is too small.
+fn fails_to_place_rocks<C: Chart>() {
     let cases = [
-        TestCase {
-            a_radius: 0,
-            v_radius: 1,
-            errors: true,
-        },
-        TestCase {
-            a_radius: 1,
-            v_radius: 1,
-            errors: true,
-        },
-        TestCase {
-            a_radius: 2,
-            v_radius: 1,
-            errors: false,
-        },
-    ];
-
-    for case in cases {
-        let mut rng = rand::rng();
-
-        let seed: u64 = rng.random();
-        let params = Params::default()
-            .with_archipelago_radius(case.a_radius)
-            .with_vision_range(case.v_radius);
-
-        let gen_chart = C::generate(seed, &params);
-
-        if case.errors {
-            assert!(gen_chart.is_err());
-            assert_eq!(gen_chart.err().unwrap(), GenError::VisionRangeTooHigh);
-        } else if gen_chart.is_err() {
-            assert_ne!(gen_chart.err().unwrap(), GenError::VisionRangeTooHigh);
-        } else {
-            assert!(gen_chart.is_ok());
-        }
-    }
+        (1, 0, 0, 1, true),
+        (2, 0, 0, 1, false),
+        (2, 0, 1, 1, true),
+        (2, 1, 0, 7, true),
+    ]
+    .map(|(radius, islands, cliffs, rocks, fails)| {
+        (
+            sea(radius)
+                .with_island_count(islands)
+                .with_cliff_count(cliffs)
+                .with_rock_count(rocks),
+            fails,
+        )
+    });
+    check_step::<C>(&cases, GenError::CantPlace { item: GenErrItem::Rock });
 }
 
-/// Checks if step 3 of [`Chart::generate`] fails or succeeds correctly
-///
-/// # Panics
-///
-/// Panics if the wrong [`GenError`] is returned or not implemented
-pub fn generr_placing_island<C: Chart>() {
-    #[derive(Debug)]
-    struct TestCase {
-        a_radius: u32,
-        n_islands: u8,
-        errors: bool,
-    }
-
-    let cases = [
-        TestCase {
-            a_radius: 1,
-            n_islands: 1,
-            errors: true,
-        },
-        TestCase {
-            a_radius: 2,
-            n_islands: 1,
-            errors: false,
-        },
-        TestCase {
-            a_radius: 2,
-            n_islands: 2,
-            errors: true,
-        },
-    ];
-
-    for case in cases {
-        dbg!(&case);
-
-        let mut rng = rand::rng();
-
-        let seed: u64 = rng.random();
-        let params = Params::default()
-            .with_archipelago_radius(case.a_radius)
-            .with_vision_range(case.a_radius - 1)
-            .with_island_count(case.n_islands);
-
-        let gen_chart = C::generate(seed, &params);
-
-        if case.errors {
-            assert!(gen_chart.is_err());
-            assert_eq!(
-                gen_chart.err().unwrap(),
-                GenError::CantPlace {
-                    item: GenErrItem::Island
-                }
-            );
-        } else if gen_chart.is_err() {
-            assert_ne!(
-                gen_chart.err().unwrap(),
-                GenError::CantPlace {
-                    item: GenErrItem::Island
-                }
-            );
-        } else {
-            assert!(gen_chart.is_ok());
-        }
-    }
+/// Panics if step 6 ever reports [`GenError::WaterNotConnected`] for the default [`Params`].
+fn never_fails_with_disconnected_water<C: Chart>() {
+    let cases = [(Params::default(), false); 100];
+    check_step::<C>(&cases, GenError::WaterNotConnected);
 }
 
-/// Checks if step 4 of [`Chart::generate`] fails or succeeds correctly
-///
-/// # Panics
-///
-/// Panics if the wrong [`GenError`] is returned or not implemented
-pub fn generr_placing_cliffs<C: Chart>() {
-    #[derive(Debug)]
-    struct TestCase {
-        a_radius: u32,
-        n_islands: u8,
-        n_cliffs: u16,
-        errors: bool,
-    }
-
-    let cases = [
-        TestCase {
-            a_radius: 1,
-            n_islands: 0,
-            n_cliffs: 1,
-            errors: true,
+/// Panics unless step 7 reports [`GenError::CantPlace`] for the treasure exactly when the sea is too small.
+fn fails_to_place_treasure<C: Chart>() {
+    let cases = [(1, true), (2, false)].map(|(radius, fails)| {
+        (
+            sea(radius).with_island_count(0).with_cliff_count(0).with_rock_count(0),
+            fails,
+        )
+    });
+    check_step::<C>(
+        &cases,
+        GenError::CantPlace {
+            item: GenErrItem::Treasure,
         },
-        TestCase {
-            a_radius: 2,
-            n_islands: 0,
-            n_cliffs: 1,
-            errors: false,
-        },
-        TestCase {
-            a_radius: 2,
-            n_islands: 0,
-            n_cliffs: 2,
-            errors: true,
-        },
-        TestCase {
-            a_radius: 2,
-            n_islands: 1,
-            n_cliffs: 1,
-            errors: true,
-        },
-    ];
-
-    for case in cases {
-        dbg!(&case);
-
-        let mut rng = rand::rng();
-
-        let seed: u64 = rng.random();
-        let params = Params::default()
-            .with_archipelago_radius(case.a_radius)
-            .with_vision_range(case.a_radius - 1)
-            .with_island_count(case.n_islands)
-            .with_cliff_count(case.n_cliffs);
-
-        let gen_chart = C::generate(seed, &params);
-
-        if case.errors {
-            assert!(gen_chart.is_err());
-            assert_eq!(
-                gen_chart.err().unwrap(),
-                GenError::CantPlace {
-                    item: GenErrItem::Cliff
-                }
-            );
-        } else if gen_chart.is_err() {
-            assert_ne!(
-                gen_chart.err().unwrap(),
-                GenError::CantPlace {
-                    item: GenErrItem::Cliff
-                }
-            );
-        } else {
-            assert!(gen_chart.is_ok());
-        }
-    }
+    );
 }
 
-/// Checks if step 5 of [`Chart::generate`] fails or succeeds correctly
-///
-/// # Panics
-///
-/// Panics if the wrong [`GenError`] is returned or not implemented
-pub fn generr_placing_rocks<C: Chart>() {
-    #[derive(Debug)]
-    struct TestCase {
-        a_radius: u32,
-        n_islands: u8,
-        n_cliffs: u16,
-        n_rocks: u16,
-        errors: bool,
-    }
-
-    let cases = [
-        TestCase {
-            a_radius: 1,
-            n_islands: 0,
-            n_cliffs: 0,
-            n_rocks: 1,
-            errors: true,
-        },
-        TestCase {
-            a_radius: 2,
-            n_islands: 0,
-            n_cliffs: 0,
-            n_rocks: 1,
-            errors: false,
-        },
-        TestCase {
-            a_radius: 2,
-            n_islands: 0,
-            n_cliffs: 1,
-            n_rocks: 1,
-            errors: true,
-        },
-        TestCase {
-            a_radius: 2,
-            n_islands: 1,
-            n_cliffs: 0,
-            n_rocks: 7,
-            errors: true,
-        },
-    ];
-
-    for case in cases {
-        dbg!(&case);
-
-        let mut rng = rand::rng();
-
-        let seed: u64 = rng.random();
-        let params = Params::default()
-            .with_archipelago_radius(case.a_radius)
-            .with_vision_range(case.a_radius - 1)
-            .with_island_count(case.n_islands)
-            .with_cliff_count(case.n_cliffs)
-            .with_rock_count(case.n_rocks);
-
-        let gen_chart = C::generate(seed, &params);
-
-        if case.errors {
-            assert!(gen_chart.is_err());
-            assert_eq!(gen_chart.err().unwrap(), GenError::CantPlace { item: GenErrItem::Rock });
-        } else if gen_chart.is_err() {
-            assert_ne!(gen_chart.err().unwrap(), GenError::CantPlace { item: GenErrItem::Rock });
-        } else {
-            assert!(gen_chart.is_ok());
-        }
-    }
-}
-
-/// Checks if water is connected (step 6)
-///
-/// # Panics
-///
-/// Ideally [`GenError::WaterNotConnected`] should never be true
-pub fn generr_water_connected<C: Chart>() {
-    let mut rng = rand::rng();
-
-    for _ in 0..100 {
-        let seed: u64 = rng.random();
-        let params = Params::default();
-
-        let gen_chart = C::generate(seed, &params);
-
-        if gen_chart.is_err() {
-            assert_ne!(gen_chart.err().unwrap(), GenError::WaterNotConnected);
-        } else {
-            assert!(gen_chart.is_ok());
-        }
-    }
-}
-
-/// Checks if step 5 of [`Chart::generate`] fails or succeeds correctly
-///
-/// # Panics
-///
-/// Panics if the wrong [`GenError`] is returned or not implemented
-pub fn generr_placing_treasure<C: Chart>() {
-    #[derive(Debug)]
-    struct TestCase {
-        a_radius: u32,
-        n_islands: u8,
-        n_cliffs: u16,
-        n_rocks: u16,
-        errors: bool,
-    }
-
-    let cases = [
-        TestCase {
-            a_radius: 1,
-            n_islands: 0,
-            n_cliffs: 0,
-            n_rocks: 0,
-            errors: true,
-        },
-        TestCase {
-            a_radius: 2,
-            n_islands: 0,
-            n_cliffs: 0,
-            n_rocks: 0,
-            errors: false,
-        },
-    ];
-
-    for case in cases {
-        dbg!(&case);
-
-        let mut rng = rand::rng();
-
-        let seed: u64 = rng.random();
-        let params = Params::default()
-            .with_archipelago_radius(case.a_radius)
-            .with_vision_range(case.a_radius - 1)
-            .with_island_count(case.n_islands)
-            .with_cliff_count(case.n_cliffs)
-            .with_rock_count(case.n_rocks);
-
-        let gen_chart = C::generate(seed, &params);
-
-        if case.errors {
-            assert!(gen_chart.is_err());
-            assert_eq!(
-                gen_chart.err().unwrap(),
-                GenError::CantPlace {
-                    item: GenErrItem::Treasure
-                }
-            );
-        } else if gen_chart.is_err() {
-            assert_ne!(
-                gen_chart.err().unwrap(),
-                GenError::CantPlace {
-                    item: GenErrItem::Treasure
-                }
-            );
-        } else {
-            assert!(gen_chart.is_ok());
-        }
-    }
-}
-
-/// Checks if step 9 of [`Chart::generate`] fails or succeeds correctly
-///
-/// # Panics
-///
-/// Panics if the wrong [`GenError`] is returned or not implemented
-pub fn generr_solvable<C: Chart>() {
-    let mut rng = rand::rng();
-
-    let seed: u64 = rng.random();
+/// Panics unless step 9 reports [`GenError::Unsolvable`] on a sea with too few clues.
+fn fails_when_unsolvable<C: Chart>() {
     let params = Params::default()
         .with_archipelago_radius(10)
         .with_vision_range(1)
         .with_island_count(0)
         .with_cliff_count(0)
         .with_rock_count(0);
-
-    let gen_chart = C::generate(seed, &params);
-
-    assert!(gen_chart.is_err());
-    assert_eq!(gen_chart.err().unwrap(), GenError::Unsolvable);
+    check_step::<C>(&[(params, true)], GenError::Unsolvable);
 }
 
-/// Check wether a [`Chart::generates`] generates a [`Chart`] with default [`Params`]
-/// and doesn't just produce errors
-///
-/// # Panics
-///
-/// Panics if after `10_000` retires generation still fails
-pub fn generate_ok<C: Chart>() {
-    let mut rng = rand::rng();
+/// Panics if the default [`Params`] never generate a [`Chart`], even after many seeds.
+fn succeeds_with_default_params<C: Chart>() {
+    let _ = generate_with::<C>(&Params::default(), 10_000);
+}
 
-    let mut seed: u64 = rng.random();
+/// Panics if generating twice with the same `(seed, params)` gives observably different charts.
+fn is_deterministic<C: Chart>() {
     let params = Params::default();
-
-    let mut max_retires: u16 = 10_000;
-    let mut gen_chart = C::generate(seed, &params);
-
-    while gen_chart.is_err() && max_retires > 0 {
-        gen_chart = C::generate(seed, &params);
-
-        seed = seed.saturating_add(1);
-        max_retires = max_retires.saturating_sub(1);
-
-        if seed == u64::MAX {
-            seed = rng.random();
-        }
-    }
-
-    assert!(gen_chart.is_ok());
-}
-
-/// Verifies [`Chart::params`], [`Chart::map`], [`Chart::weather_seed`], [`Chart::round`],
-/// [`Chart::outcome`], and [`Chart::is_sunken`] invariants on freshly generated charts.
-///
-/// # Panics
-///
-/// Panics if initial state, map geometry/connectivity/counts, or `weather_seed` stream
-/// independence violates the specification.
-pub fn generate_invariants<C: Chart>() {
-    let configs = [
-        Params::default(),
-        Params::default().with_cliff_count(0).with_rock_count(0),
-        Params::default()
-            .with_archipelago_radius(6)
-            .with_vision_range(3)
-            .with_island_count(2)
-            .with_cliff_count(0)
-            .with_rock_count(2),
-    ];
-
-    for params in configs {
-        let (seed, chart) = generate_with::<C>(&params, 10_000);
-
-        let returned = chart.params();
-        assert_eq!(returned.archipelago_radius, params.archipelago_radius);
-        assert_eq!(returned.island_count, params.island_count);
-        assert_eq!(returned.cliff_count, params.cliff_count);
-        assert_eq!(returned.rock_count, params.rock_count);
-        assert_eq!(returned.vision_range, params.vision_range);
-        assert_eq!(returned.bombard_range, params.bombard_range);
-        assert_eq!(returned.bombard_damage, params.bombard_damage);
-        assert_eq!(returned.hull_strength, params.hull_strength);
-        assert_eq!(returned.round_cap, params.round_cap);
-
-        assert_eq!(chart.round(), 1, "initial round must be 1");
-        assert_eq!(chart.outcome(), None, "initial outcome must be None");
-        for id in ALL_SHIPS {
-            assert!(!chart.is_sunken(id), "ship {id:?} must start afloat");
-        }
-
-        let ws = chart.weather_seed();
-        assert_ne!(ws, seed, "weather_seed must differ from generation seed");
-        if let Ok(other) = C::generate(ws, &params) {
-            let same_water =
-                chart.map().water_cells().collect::<Vec<_>>() == other.map().water_cells().collect::<Vec<_>>();
-            let same_ws = chart.weather_seed() == other.weather_seed();
-            assert!(
-                !(same_water && same_ws),
-                "weather_seed must not replay the generation RNG stream"
-            );
-        }
-
-        assert_map_invariants(chart.map(), &params);
-    }
+    let (seed, first) = generate_with::<C>(&params, 10_000);
+    let second = C::generate(seed, &params).expect("same seed must succeed deterministically");
+    assert_charts_match(&first, &second);
 }

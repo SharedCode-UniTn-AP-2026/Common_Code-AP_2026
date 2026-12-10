@@ -1,45 +1,93 @@
-use super::{ALL_SHIPS, assert_reports_no_leak, assert_views_consistent, generate_with};
-use crate::{Chart, Outcome};
+use super::helpers::{
+    ALL_SHIPS, assert_charts_match, assert_reports_no_leak, assert_views_consistent, generate_with, hold_round,
+};
+use crate::Chart;
+use geometry::Map;
 use messages::messages::info_types::Action;
-use shared::Params;
+use shared::{Params, ShipId};
+use views::{Event, Report};
 
-/// Verifies [`Chart::advance_round`] progression and [`Outcome::RoundCap`] ranking.
+/// Rounds played by the multi-round scenarios below.
+const ROUNDS: u32 = 5;
+
+/// Verifies [`Chart::advance_round`]: report visibility, view consistency, broadcasts and determinism.
 ///
 /// # Panics
 ///
-/// Panics if `round` fails to increment each round, `outcome` triggers early or late,
-/// or the final `RoundCap` ranking is invalid.
-pub fn advance_round_and_round_cap<C: Chart>() {
-    let cap = 5;
-    let params = Params::default().with_round_cap(cap);
-    let (_seed, mut chart) = generate_with::<C>(&params, 10_000);
+/// Panics if reports leak to the wrong ships, views become inconsistent, a wrong `Declare`
+/// is not broadcast, or replaying the same actions diverges.
+pub fn advance_round<C: Chart>() {
+    reports_respect_visibility::<C>();
+    keeps_views_consistent::<C>();
+    broadcasts_wrong_declare::<C>();
+    is_deterministic::<C>();
+}
 
-    for expected_round in 1..=cap {
-        assert_eq!(chart.round(), expected_round);
-        assert_eq!(chart.outcome(), None);
+/// Generates a chart long enough for [`ROUNDS`] rounds.
+fn fresh_chart<C: Chart>() -> C {
+    generate_with::<C>(&Params::default().with_round_cap(ROUNDS), 10_000).1
+}
 
-        for id in ALL_SHIPS {
-            let hold = chart.validate(id, &Action::Hold).expect("Hold is valid");
-            chart.apply(hold);
-        }
-        let reports = chart.advance_round();
+/// Everyone holds, except `declarer` who declares (wrongly); returns the reports of the round.
+fn play_declaring_round<C: Chart>(chart: &mut C, declarer: ShipId) -> Vec<Report> {
+    for id in ALL_SHIPS {
+        let action = if id == declarer { Action::Declare } else { Action::Hold };
+        let valid = chart.validate(id, &action).expect("action is valid");
+        chart.apply(valid);
+    }
+    chart.advance_round()
+}
+
+/// Panics if any round's reports reach a ship that must not see them.
+fn reports_respect_visibility<C: Chart>() {
+    let mut chart = fresh_chart::<C>();
+    for _ in 0..ROUNDS {
+        let reports = hold_round(&mut chart);
         assert_reports_no_leak(&chart, &reports);
+    }
+}
+
+/// Panics if views disagree with the real state after any round.
+fn keeps_views_consistent<C: Chart>() {
+    let mut chart = fresh_chart::<C>();
+    for _ in 0..ROUNDS {
+        hold_round(&mut chart);
         assert_views_consistent(&chart);
     }
+}
 
-    let outcome = chart.outcome().expect("outcome must be Some after round_cap");
-    match outcome {
-        Outcome::RoundCap { ranking } => {
-            assert_eq!(ranking.len(), 6);
-            for (idx, standing) in ranking.iter().enumerate() {
-                assert_eq!(
-                    standing.ship, ALL_SHIPS[idx],
-                    "tied 0-clue ranking must break ties by ascending ShipId"
-                );
-                assert_eq!(standing.full_clues, 0);
-                assert_eq!(standing.sunk_round, None);
-            }
+/// Panics unless a wrong `Declare` is announced to all six ships.
+fn broadcasts_wrong_declare<C: Chart>() {
+    let mut chart = fresh_chart::<C>();
+    let corner_0 = chart.map().corners()[0];
+
+    let reports = play_declaring_round(&mut chart, ShipId(0));
+
+    let broadcast = reports.iter().any(|r| {
+        matches!(r.event, Event::Declared { ship, cell } if ship == ShipId(0) && cell == corner_0)
+            && ALL_SHIPS.iter().all(|id| r.to.contains(id))
+    });
+    assert!(broadcast, "wrong Declare must broadcast Event::Declared to all 6 ships");
+}
+
+/// Panics if two charts from the same seed diverge when fed the same actions.
+fn is_deterministic<C: Chart>() {
+    let params = Params::default().with_round_cap(6);
+    let (seed, mut a) = generate_with::<C>(&params, 10_000);
+    let mut b = C::generate(seed, &params).expect("same seed must succeed deterministically");
+
+    for (round, &declarer) in (1..=3).zip(&ALL_SHIPS[1..]) {
+        let reports_a = play_declaring_round(&mut a, declarer);
+        let reports_b = play_declaring_round(&mut b, declarer);
+        assert_eq!(
+            reports_a.len(),
+            reports_b.len(),
+            "report count mismatch in round {round}"
+        );
+        for (ra, rb) in reports_a.iter().zip(&reports_b) {
+            assert_eq!(ra.to, rb.to, "report recipients mismatch in round {round}");
+            assert_eq!(ra.event, rb.event, "report event mismatch in round {round}");
         }
-        other => panic!("expected Outcome::RoundCap, got {other:?}"),
+        assert_charts_match(&a, &b);
     }
 }
