@@ -16,12 +16,18 @@ const CORNER_DIRECTIONS: [Direction; 6] = [
 
 const ORIGIN: Cell = Cell { q: 0, r: 0 };
 
-/// Verifies the [`Map`] returned by [`Chart::map`]: radius, corners, clear-water connectivity,
-/// terrain counts and separation.
+/// Checks the [`Map`] returned by [`Chart::map`] against **Main 2.1**, **Main 2.3** (steps 3–6),
+/// **Main 5.1**, **Protocol 2.2** and **Protocol 2.4**.
+///
+/// Passing guarantees, for each sample [`Params`]: every cell of the hexagon has a terrain; the
+/// radius and the island, cliff and rock counts are the requested ones; the six corners are on the
+/// rim in direction order, and they and their neighbours are clear water; clear water is connected;
+/// islands do not touch each other or a cliff; each island footprint is connected.
 ///
 /// # Panics
 ///
-/// Panics if the map violates any structural invariant from the Main/Protocol documents.
+/// Panics on the first of those properties that does not hold, or if generation fails for 100
+/// random seeds.
 pub fn map<C: Chart>() {
     for params in sample_params() {
         let (_, chart) = generate_with::<C>(&params);
@@ -31,7 +37,6 @@ pub fn map<C: Chart>() {
         has_requested_radius(map, &params);
         corners_lie_on_the_rim_in_order(map);
         corners_and_their_neighbours_are_clear(map);
-        water_iteration_is_deterministic(map);
         clear_water_is_connected(map);
         has_requested_island_count(&terrain, &params);
         has_requested_cliff_count(&terrain, &params);
@@ -42,7 +47,9 @@ pub fn map<C: Chart>() {
     }
 }
 
-/// Terrain of every cell inside the map radius; panics if a cell inside is not on the map.
+/// Terrain of every cell inside the map radius.
+///
+/// **Protocol 2.4**: every cell inside the hexagon is one of four kinds. Panics if one has no terrain.
 fn terrain_of_all_cells(map: &impl Map) -> Vec<(Cell, Terrain)> {
     Cell::disc(ORIGIN, map.radius())
         .map(|cell| {
@@ -79,11 +86,15 @@ fn reachable_count(start: Cell, allowed: &BTreeSet<Cell>) -> usize {
     visited.len()
 }
 
+/// **Main 2.1**: the sea is every cell no further than `archipelago_radius` from the origin.
+///
 /// Panics unless the map radius equals `params.archipelago_radius`.
 fn has_requested_radius(map: &impl Map, params: &Params) {
     assert_eq!(map.radius(), params.archipelago_radius);
 }
 
+/// **Protocol 2.2**: corner `i` is the cell at distance `archipelago_radius` along direction `i`.
+///
 /// Panics unless the six corners are distinct map cells at distance `radius`, in direction order.
 fn corners_lie_on_the_rim_in_order(map: &impl Map) {
     let radius = map.radius();
@@ -94,13 +105,13 @@ fn corners_lie_on_the_rim_in_order(map: &impl Map) {
     for (i, &corner) in corners.iter().enumerate() {
         assert!(map.contains(corner), "corner {i} outside map");
         assert_eq!(corner.distance(ORIGIN), radius);
-        if radius > 0 {
-            let walked = (0..radius).fold(ORIGIN, |cell, _| cell.neighbour(CORNER_DIRECTIONS[i]));
-            assert_eq!(corner, walked, "corner {i} does not match direction order");
-        }
+        let walked = (0..radius).fold(ORIGIN, |cell, _| cell.neighbour(CORNER_DIRECTIONS[i]));
+        assert_eq!(corner, walked, "corner {i} does not match direction order");
     }
 }
 
+/// **Main 2.3** steps 3–5 and **Main 5.1**: no footprint, cliff or rock occupies or touches a corner.
+///
 /// Panics unless every corner and each of its on-map neighbours is clear water.
 fn corners_and_their_neighbours_are_clear(map: &impl Map) {
     for corner in map.corners() {
@@ -119,24 +130,11 @@ fn corners_and_their_neighbours_are_clear(map: &impl Map) {
     }
 }
 
-/// Panics if `water_cells` or `clear_cells` yield a different order on a second pass.
-fn water_iteration_is_deterministic(map: &impl Map) {
-    assert!(
-        map.water_cells().eq(map.water_cells()),
-        "water_cells iteration order must be deterministic"
-    );
-    assert!(
-        map.clear_cells().eq(map.clear_cells()),
-        "clear_cells iteration order must be deterministic"
-    );
-}
-
+/// **Main 2.3** step 6: the water is connected by clear water alone.
+///
 /// Panics unless all clear water is reachable from the first corner through clear water alone.
 fn clear_water_is_connected(map: &impl Map) {
     let clear: BTreeSet<Cell> = map.clear_cells().collect();
-    if clear.is_empty() {
-        return;
-    }
     assert_eq!(
         reachable_count(map.corners()[0], &clear),
         clear.len(),
@@ -144,6 +142,8 @@ fn clear_water_is_connected(map: &impl Map) {
     );
 }
 
+/// **Main 2.3** step 3: place `island_count` Islands.
+///
 /// Panics unless the number of islands equals `params.island_count`.
 fn has_requested_island_count(terrain: &[(Cell, Terrain)], params: &Params) {
     assert_eq!(
@@ -153,18 +153,24 @@ fn has_requested_island_count(terrain: &[(Cell, Terrain)], params: &Params) {
     );
 }
 
+/// **Main 2.3** step 4: place `cliff_count` cliffs.
+///
 /// Panics unless the number of cliff cells equals `params.cliff_count`.
 fn has_requested_cliff_count(terrain: &[(Cell, Terrain)], params: &Params) {
     let cliffs = terrain.iter().filter(|(_, t)| *t == Terrain::Cliff).count();
     assert_eq!(cliffs, usize::from(params.cliff_count), "cliff count mismatch");
 }
 
+/// **Main 2.3** step 5: place `rock_count` rocks.
+///
 /// Panics unless the number of rock cells equals `params.rock_count`.
 fn has_requested_rock_count(terrain: &[(Cell, Terrain)], params: &Params) {
     let rocks = terrain.iter().filter(|(_, t)| *t == Terrain::Rock).count();
     assert_eq!(rocks, usize::from(params.rock_count), "rock count mismatch");
 }
 
+/// **Main 2.3** step 4: a cliff may not touch an Island's footprint.
+///
 /// Panics if a cliff is adjacent to an island cell.
 fn cliffs_do_not_touch_islands(map: &impl Map, terrain: &[(Cell, Terrain)]) {
     for &(cell, _) in terrain.iter().filter(|(_, t)| *t == Terrain::Cliff) {
@@ -177,6 +183,8 @@ fn cliffs_do_not_touch_islands(map: &impl Map, terrain: &[(Cell, Terrain)]) {
     }
 }
 
+/// **Main 2.3** step 3: footprints must not touch one another.
+///
 /// Panics if two distinct islands are adjacent.
 fn islands_do_not_touch_each_other(map: &impl Map, terrain: &[(Cell, Terrain)]) {
     for &(cell, t) in terrain {
@@ -192,6 +200,8 @@ fn islands_do_not_touch_each_other(map: &impl Map, terrain: &[(Cell, Terrain)]) 
     }
 }
 
+/// **Main 2.3** step 3: each Island occupies a connected footprint.
+///
 /// Panics if any island's footprint is split into disconnected pieces.
 fn island_footprints_are_connected(terrain: &[(Cell, Terrain)]) {
     for (id, cells) in island_footprints(terrain) {

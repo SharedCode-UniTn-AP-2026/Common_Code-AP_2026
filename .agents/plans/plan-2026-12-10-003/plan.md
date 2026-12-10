@@ -145,6 +145,17 @@ Every test cites Main §2.3 (the step it checks) or §10.1.
 5. **`is_deterministic`** keeps the `Observed` comparison from step 0; its doc says cross-process determinism is out of scope (decision 11).
 6. The public `generate` doc states what passing guarantees.
 ## Step 2 — `params`, `map`, `weather_seed`
+
+1. **`params`**: unchanged test; doc cites **Main 10.2** and **Protocol 2.6** and states the guarantee.
+2. **`map`**:
+   - Remove `water_iteration_is_deterministic`: it iterates one map twice, which cannot fail even for a `HashMap`. Iteration order is now checked across two same-seed charts by `generate::is_deterministic` through `Observed` (one-owner rule: the property is about `generate`).
+   - `clear_water_is_connected`: drop the silent `if clear.is_empty() { return; }`; corners are always clear water, so the set is never empty and the early return could only hide a bug.
+   - `corners_lie_on_the_rim_in_order`: drop the `if radius > 0` guard; generation refuses `radius <= vision_range`, so the radius is at least 1.
+   - Every check cites its section (**Main 2.1**, **Main 2.3** steps 3–6, **Main 5.1**, **Protocol 2.2**, **Protocol 2.4**); the public doc replaces "Main/Protocol documents" with the guarantee.
+   - Not added (new coverage, out of scope): footprint size of one to three cells (**Main 10.2**).
+3. **`weather_seed`**:
+   - `differs_from_generation_seed`: kept for all sample `Params` (**Main 2.5**).
+   - `does_not_replay_generation_stream` rewritten as a labelled heuristic (decision 12): with the default `Params` only (a large sea, so two unrelated worlds matching is negligible), `generate(weather_seed)` must not rebuild the same terrain; if that generation fails, the test passes, with a comment. Compares the terrain of every cell, not `water_cells` (which ignores rock vs clear), and drops the `same_weather` conjunct.
 ## Step 3 — `round`, `outcome`, `apply`
 ## Step 4 — `advance_round`
 ## Step 5 — `spectator_view`, `view_for`, `is_sunken`, `validate`

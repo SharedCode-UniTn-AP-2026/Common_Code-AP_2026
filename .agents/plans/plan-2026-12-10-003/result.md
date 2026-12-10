@@ -83,3 +83,29 @@ The brief planned a drop guard that prints the seed only when a test panics. Imp
 ### Follow-up in the same step
 
 - *Citation format?* — Author: write `**Main 2.3**`, not `Main §2.3`. Applied to `generate.rs` and to the `MAX_ATTEMPTS` doc in `helpers.rs`; recorded as decision 15.
+
+## Step 2 — `params`, `map`, `weather_seed`
+
+### Changes
+
+- `params.rs`: test unchanged; doc cites **Main 10.2** and **Protocol 2.6** and states the guarantee.
+- `map.rs`:
+  - Removed `water_iteration_is_deterministic` (one map iterated twice cannot differ). The order is checked across two same-seed charts in `generate::is_deterministic`.
+  - `clear_water_is_connected`: removed the silent `return` on an empty clear set (corners are always clear water).
+  - `corners_lie_on_the_rim_in_order`: removed the `if radius > 0` guard (generation refuses `radius <= vision_range`).
+  - Every check now cites its section; the public doc lists what passing guarantees instead of "the Main/Protocol documents".
+- `weather_seed.rs`:
+  - `differs_from_generation_seed` kept for all sample `Params`.
+  - `does_not_replay_generation_stream` → `does_not_rebuild_the_world`: one chart with the default `Params`; if `generate(weather_seed)` succeeds, its terrain (every cell) must differ. Dropped the `same_weather` conjunct; the early return on a failed generation is commented. Documented as a heuristic (**Main 2.5**).
+
+### Bugs the tests catch
+
+- A Chart that exposes the input seed as the weather seed: `differs_from_generation_seed`.
+- A Chart that exposes the seed it was accepted with after retries (e.g. `seed + 3`) as the weather seed: `does_not_rebuild_the_world` (before, it also needed the weather seeds to match, and compared only `water_cells`, which ignores rock vs clear).
+- A Chart whose clear water is empty or split: `clear_water_is_connected` (before, an empty set passed silently).
+- A Chart that numbers corners clockwise or starts from the wrong direction: `corners_lie_on_the_rim_in_order`.
+
+### Validation
+
+- `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
+- No test run (no `Chart` available).
