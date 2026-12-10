@@ -214,3 +214,29 @@ The brief planned a drop guard that prints the seed only when a test panics. Imp
 
 - `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
 - No test run (no `Chart` available).
+
+## Step 7 — `all`
+
+### Changes
+
+- `all.rs`: run order is now `generate`, `params`, `map`, `weather_seed`, `is_sunken`, `spectator_view`, `view_for`, `validate`, `apply`, `round`, `outcome`, `advance_round`, `learn`, so each module runs after the methods its checks rely on. The doc says what passing guarantees, shows a `#[test]` call (an `ignore` doctest, since no `Chart` exists here), and explains how to read the `[conformance]` seed lines on failure.
+- `conformance/mod.rs`: module doc records the conventions for future checks: one owner, every seed, citation format.
+
+### Bugs the order catches earlier
+
+- A Chart whose spectator view puts ships on the wrong corners now fails in `spectator_view`, before `view_for` compares against it.
+- A Chart that rejects `Hold` now fails in `validate` (`accepts_hold`), before `round` or `outcome` panic inside a helper with "Hold is valid".
+
+### Validation
+
+- `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings. `cargo test -p ap-2026-common-code-conformance --doc`: 1 ignored.
+- No conformance test run (no `Chart` available).
+
+## Summary of the refactor
+
+- **Seeds:** every generation prints its seed and `Params` to stderr; shown only for failing tests. `generate_with` tries at most 100 random seeds.
+- **Removed as vacuous or duplicated:** `map::water_iteration_is_deterministic`, `round::starts_at_one`, `outcome::is_none_at_start`, `generate::succeeds_with_default_params`, the purity checks (`validate`, `view_for`, `is_sunken`), the unknown-`ship` tests (`view_for`, `is_sunken`, `validate`, `learn`), corner placement outside `spectator_view`.
+- **Rewritten to prove the stated property:** `generate::is_deterministic` and `advance_round::is_deterministic` (map included, whole reports), error cases in `generate` (fail for every seed), `open_sea_is_connected`, `weather_seed::does_not_rebuild_the_world`, `apply::wrong_declare_does_not_end_the_game` (checked after the round closes), `learn::learned_clues_do_not_change_ranking`.
+- **Added:** `validate::rejects_out_of_roster_ids_in_actions`.
+- **Helpers:** `Observed` replaces four comparison helpers; single-user helpers moved into their module (`assert_reports_no_leak`, `hold_rounds`).
+- **Known gaps (out of scope):** no `Chart` to run the suite against; `assert_fired_recipients` ignores ally sight (**Main 5.7**); footprint size (**Main 10.2**); cross-process determinism (**Main 10.1**); scenarios with movement, firing, mooring, rocks or alliances.

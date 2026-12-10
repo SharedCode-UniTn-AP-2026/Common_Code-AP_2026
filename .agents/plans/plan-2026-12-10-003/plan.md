@@ -194,4 +194,7 @@ Every test cites Main §2.3 (the step it checks) or §10.1.
 5. The test clue (`Within` the origin, radius `archipelago_radius + 1`) holds for every cell; its doc says a Chart never issues it, because a Clue that rules out nothing cannot help narrow the sea to one cell (**Main 4.1**).
 ## Step 7 — `all`
 
-Steps 1–7 follow the per-test verdicts and Key Decisions above. Each step's detail is written here before that step starts.
+1. **Run order**: `all` stops at the first panic, so a module should run after the methods its checks rely on. New order: `generate`, `params`, `map`, `weather_seed`, `is_sunken`, `spectator_view`, `view_for`, `validate`, `apply`, `round`, `outcome`, `advance_round`, `learn`. Changes: `spectator_view` before `view_for` (`assert_views_consistent` compares against it); `validate` and `apply` before `round` and `outcome` (both play `Hold` rounds).
+2. **Public doc of `all`** states what passing guarantees, how to call it (from a `#[test]`), and how to read a failure (the last `[conformance]` line on stderr gives the seed and `Params`; rebuild with `C::generate(seed, &params)`). No `all_with_seed` (decision 7).
+3. **`conformance/mod.rs` doc** records the conventions for future changes: one-owner rule (decision 9, with the `apply` / `advance_round` clarification), every-seed rule (decision 4), and the citation format (decision 15).
+

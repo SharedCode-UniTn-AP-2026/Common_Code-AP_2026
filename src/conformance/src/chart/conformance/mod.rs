@@ -1,5 +1,15 @@
 //! One conformance test module per [`Chart`](crate::Chart) method.
 //!
+//! Conventions for every check:
+//!
+//! - **One owner.** A property lives in the module of the method whose return value it asserts.
+//!   `apply` and `advance_round` return no state, so they own the properties about the effect of
+//!   the action or round they run. A property is asserted in one module only.
+//! - **Every seed.** Seeds are random on every run, so a check must hold for every seed a
+//!   conforming Chart may draw. A property that holds only for some seeds is rewritten or dropped.
+//! - **Cite the spec.** Each check's doc comment names the section it tests, as `**Main 2.3**` or
+//!   `**Protocol 8.2**`.
+//!
 //! Helpers used by a single test live in that test's module; `helpers` only holds what is shared.
 
 mod advance_round;
