@@ -83,7 +83,6 @@ fn simulate_multithreaded_communication_cartographer() {
         match cht.wait_receive_from_admiralty() {
             CommsOutcome::Success(Some(data)) => {
                 assert_eq!(new_admiralty_to_cartographer(), data);
-                return;
             }
             CommsOutcome::Success(None) => panic!("ADM->CHT SUCCESS, but message is None."),
             CommsOutcome::Full => panic!("ADM->CHT FULL, message could not be recv."),
