@@ -1,7 +1,7 @@
-use super::{Action, GenError, Outcome};
+use super::{GenError, Outcome};
 use clues::Clue;
 use geometry::Map;
-// use messages::messages::info_types::Action;
+use messages::messages::info_types::Action;
 use shared::{Params, Round, Seed, ShipId};
 use std::fmt::Debug;
 use views::{Rejection, Report, ShipView, SpectatorView};
