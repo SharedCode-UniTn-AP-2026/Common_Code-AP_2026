@@ -1,4 +1,4 @@
-use super::Chart;
+use crate::{Chart, Outcome};
 use clues::Clue;
 use geometry::{Cell, Direction, Map, Terrain, visible};
 use rand::RngExt;
@@ -89,7 +89,7 @@ pub fn assert_charts_match<C: Chart>(a: &C, b: &C) {
 pub struct ChartSnapshot {
     round: Round,
     weather_seed: Seed,
-    outcome: Option<super::Outcome>,
+    outcome: Option<Outcome>,
     spectator: SpectatorView,
     views: Vec<Option<ShipView>>,
     sunken: [bool; 6],

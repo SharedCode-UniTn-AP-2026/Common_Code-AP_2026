@@ -1,4 +1,6 @@
-use super::{Chart, GenErrItem, GenError};
+use super::{ALL_SHIPS, assert_map_invariants, generate_with};
+use crate::{Chart, GenErrItem, GenError};
+use geometry::Map;
 use rand::RngExt;
 use shared::Params;
 
@@ -422,4 +424,59 @@ pub fn generate_ok<C: Chart>() {
     }
 
     assert!(gen_chart.is_ok());
+}
+
+/// Verifies [`Chart::params`], [`Chart::map`], [`Chart::weather_seed`], [`Chart::round`],
+/// [`Chart::outcome`], and [`Chart::is_sunken`] invariants on freshly generated charts.
+///
+/// # Panics
+///
+/// Panics if initial state, map geometry/connectivity/counts, or `weather_seed` stream
+/// independence violates the specification.
+pub fn generate_invariants<C: Chart>() {
+    let configs = [
+        Params::default(),
+        Params::default().with_cliff_count(0).with_rock_count(0),
+        Params::default()
+            .with_archipelago_radius(6)
+            .with_vision_range(3)
+            .with_island_count(2)
+            .with_cliff_count(0)
+            .with_rock_count(2),
+    ];
+
+    for params in configs {
+        let (seed, chart) = generate_with::<C>(&params, 10_000);
+
+        let returned = chart.params();
+        assert_eq!(returned.archipelago_radius, params.archipelago_radius);
+        assert_eq!(returned.island_count, params.island_count);
+        assert_eq!(returned.cliff_count, params.cliff_count);
+        assert_eq!(returned.rock_count, params.rock_count);
+        assert_eq!(returned.vision_range, params.vision_range);
+        assert_eq!(returned.bombard_range, params.bombard_range);
+        assert_eq!(returned.bombard_damage, params.bombard_damage);
+        assert_eq!(returned.hull_strength, params.hull_strength);
+        assert_eq!(returned.round_cap, params.round_cap);
+
+        assert_eq!(chart.round(), 1, "initial round must be 1");
+        assert_eq!(chart.outcome(), None, "initial outcome must be None");
+        for id in ALL_SHIPS {
+            assert!(!chart.is_sunken(id), "ship {id:?} must start afloat");
+        }
+
+        let ws = chart.weather_seed();
+        assert_ne!(ws, seed, "weather_seed must differ from generation seed");
+        if let Ok(other) = C::generate(ws, &params) {
+            let same_water =
+                chart.map().water_cells().collect::<Vec<_>>() == other.map().water_cells().collect::<Vec<_>>();
+            let same_ws = chart.weather_seed() == other.weather_seed();
+            assert!(
+                !(same_water && same_ws),
+                "weather_seed must not replay the generation RNG stream"
+            );
+        }
+
+        assert_map_invariants(chart.map(), &params);
+    }
 }
