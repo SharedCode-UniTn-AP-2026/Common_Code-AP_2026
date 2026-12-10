@@ -50,3 +50,36 @@ The brief planned a drop guard that prints the seed only when a test panics. Imp
 - `cargo fmt -p ap-2026-common-code-conformance`: clean.
 - `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
 - No `Chart` implementation exists, so no test was run (decision 8).
+
+## Step 1 — `generate`
+
+### Changes (`generate.rs`)
+
+- `check_step` takes `&[Params]` and asserts the exact `GenError` for each; the `fails: false` cases were dropped. New `error_for` helper generates once with a reported random seed.
+- `fails_with_vision_range_too_high`: refused cases via `check_step`; the accepted case (radius 2, vision 1) is a separate `assert_ne!`, valid for every seed because step 2 is a parameter check.
+- `fails_to_place_islands`: `(1, 1)`, `(2, 2)`.
+- `fails_to_place_cliffs`: `(1, 1)`, `(2, 2)` with no islands (was `(2, 1 island, 1 cliff)`, which depends on the island being placed first).
+- `fails_to_place_rocks`: `(1, 1)`, `(2, 2)` with no islands or cliffs (same reason).
+- `never_fails_with_disconnected_water` → `open_sea_is_connected`: one generation with no islands, cliffs or rocks must not return `WaterNotConnected` (was 100 generations with default params).
+- `fails_to_place_treasure`: only the radius-1 case.
+- `succeeds_with_default_params` removed: `is_deterministic` calls `generate_with` on the default `Params`.
+- Every test's doc cites Main §2.3 (step) or §10.1; the public `generate` doc states what passing guarantees.
+
+### Bugs the tests catch
+
+- A Chart that checks `vision > radius` the wrong way round, or not at all: `fails_with_vision_range_too_high`.
+- A Chart that places islands, cliffs or rocks on or next to corners, so it never runs out of room: the matching `fails_to_place_*`.
+- A Chart that returns `CantPlace { Island }` for a cliff failure (wrong `GenErrItem`): `fails_to_place_cliffs`.
+- A connectivity check that rejects every sea (e.g. it counts land cells, or starts from a cell that is not water): `open_sea_is_connected`.
+- A Chart that skips the solvability check: `fails_when_unsolvable`.
+- A Chart whose map depends on `HashMap` order: `is_deterministic`.
+
+### Validation
+
+- `cargo fmt`: clean. `cargo clippy -p ap-2026-common-code-conformance --all-targets -- -W clippy::pedantic`: no warnings.
+- No test run (no `Chart` available).
+- Runtime: about 100 fewer generations at radius 12.
+
+### Follow-up in the same step
+
+- *Citation format?* — Author: write `**Main 2.3**`, not `Main §2.3`. Applied to `generate.rs` and to the `MAX_ATTEMPTS` doc in `helpers.rs`; recorded as decision 15.

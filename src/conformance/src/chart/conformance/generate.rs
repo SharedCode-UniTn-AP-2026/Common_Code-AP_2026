@@ -3,24 +3,25 @@ use crate::{Chart, GenErrItem, GenError};
 use rand::RngExt;
 use shared::Params;
 
-/// A [`Params`] value and whether generation must fail with the [`GenError`] under test.
-type Case = (Params, bool);
-
-/// Checks every step of [`Chart::generate`]: each [`GenError`], the happy path, and determinism.
+/// Checks [`Chart::generate`] against **Main 2.3** and **Main 10.1**.
+///
+/// Passing guarantees that each [`GenError`] is returned for parameters that make its step
+/// impossible, that an open sea never fails the connectivity check, that the default [`Params`]
+/// generate a chart, and that the same seed generates observably identical charts in one process.
 ///
 /// # Panics
 ///
-/// Panics if a wrong [`GenError`] is returned or not implemented, if default generation never
-/// succeeds, or if the same seed generates different charts.
+/// Panics if a step returns the wrong [`GenError`] (or none) for impossible parameters, if an open
+/// sea is reported as disconnected, if 100 random seeds all fail with the default [`Params`], or if
+/// two charts generated from the same seed differ.
 pub fn generate<C: Chart>() {
     fails_with_vision_range_too_high::<C>();
     fails_to_place_islands::<C>();
     fails_to_place_cliffs::<C>();
     fails_to_place_rocks::<C>();
-    never_fails_with_disconnected_water::<C>();
+    open_sea_is_connected::<C>();
     fails_to_place_treasure::<C>();
     fails_when_unsolvable::<C>();
-    succeeds_with_default_params::<C>();
     is_deterministic::<C>();
 }
 
@@ -28,39 +29,49 @@ pub fn generate<C: Chart>() {
 fn sea(radius: u32) -> Params {
     Params::default()
         .with_archipelago_radius(radius)
-        .with_vision_range(radius - 1)
+        .with_vision_range(radius.saturating_sub(1))
 }
 
-/// Panics unless generation fails with `error` exactly for the cases flagged as failing,
-/// and never with `error` for the others.
-fn check_step<C: Chart>(cases: &[Case], error: GenError) {
-    for (params, fails) in cases {
-        let got = generate_reported::<C>(rand::rng().random(), params).err();
-        if *fails {
-            assert_eq!(got, Some(error), "expected {error:?} for {params:?}");
-        } else {
-            assert_ne!(got, Some(error), "unexpected {error:?} for {params:?}");
-        }
+/// Generates once with a random seed and returns the error, if any.
+fn error_for<C: Chart>(params: &Params) -> Option<GenError> {
+    generate_reported::<C>(rand::rng().random(), params).err()
+}
+
+/// Panics unless generation fails with exactly `error` for every one of `cases`.
+///
+/// Every case must make its step impossible, so the error does not depend on the seed.
+fn check_step<C: Chart>(cases: &[Params], error: GenError) {
+    for params in cases {
+        assert_eq!(error_for::<C>(params), Some(error), "expected {error:?} for {params:?}");
     }
 }
 
-/// Panics unless step 2 reports [`GenError::VisionRangeTooHigh`] exactly when `vision >= radius`.
+/// **Main 2.3** step 2: refuse the parameters when the radius does not exceed the vision range.
+///
+/// Panics unless `vision > radius` gives [`GenError::VisionRangeTooHigh`], or if `vision <= radius`
+/// gives it. Step 2 is a pure parameter check, so both directions hold for every seed.
 fn fails_with_vision_range_too_high<C: Chart>() {
-    let cases = [(0, 1, true), (1, 1, true), (2, 1, false)].map(|(radius, vision, fails)| {
-        (
-            Params::default()
-                .with_archipelago_radius(radius)
-                .with_vision_range(vision),
-            fails,
-        )
+    let refused = [(0, 1), (1, 1)].map(|(radius, vision)| {
+        Params::default()
+            .with_archipelago_radius(radius)
+            .with_vision_range(vision)
     });
-    check_step::<C>(&cases, GenError::VisionRangeTooHigh);
+    check_step::<C>(&refused, GenError::VisionRangeTooHigh);
+
+    let accepted = Params::default().with_archipelago_radius(2).with_vision_range(1);
+    assert_ne!(
+        error_for::<C>(&accepted),
+        Some(GenError::VisionRangeTooHigh),
+        "radius 2 exceeds vision 1 and must not be refused"
+    );
 }
 
-/// Panics unless step 3 reports [`GenError::CantPlace`] for islands exactly when the sea is too small.
+/// **Main 2.3** step 3: no footprint may include a corner or a cell adjacent to one.
+///
+/// Panics unless [`GenError::CantPlace`] for islands is returned when no cell, or too few cells,
+/// are left: at radius 1 every cell is a corner or touches one; at radius 2 only the centre is free.
 fn fails_to_place_islands<C: Chart>() {
-    let cases = [(1, 1, true), (2, 1, false), (2, 2, true)]
-        .map(|(radius, islands, fails)| (sea(radius).with_island_count(islands), fails));
+    let cases = [(1, 1), (2, 2)].map(|(radius, islands)| sea(radius).with_island_count(islands));
     check_step::<C>(
         &cases,
         GenError::CantPlace {
@@ -69,11 +80,13 @@ fn fails_to_place_islands<C: Chart>() {
     );
 }
 
-/// Panics unless step 4 reports [`GenError::CantPlace`] for cliffs exactly when the sea is too small.
+/// **Main 2.3** step 4: a cliff may not be a corner, touch one, or touch an Island's footprint.
+///
+/// Panics unless [`GenError::CantPlace`] for cliffs is returned when no cell, or too few cells, are
+/// left: at radius 1 none, at radius 2 only the centre. No islands are requested, so step 3 cannot
+/// fail first.
 fn fails_to_place_cliffs<C: Chart>() {
-    let cases = [(1, 0, 1, true), (2, 0, 1, false), (2, 0, 2, true), (2, 1, 1, true)].map(
-        |(radius, islands, cliffs, fails)| (sea(radius).with_island_count(islands).with_cliff_count(cliffs), fails),
-    );
+    let cases = [(1, 1), (2, 2)].map(|(radius, cliffs)| sea(radius).with_island_count(0).with_cliff_count(cliffs));
     check_step::<C>(
         &cases,
         GenError::CantPlace {
@@ -82,49 +95,55 @@ fn fails_to_place_cliffs<C: Chart>() {
     );
 }
 
-/// Panics unless step 5 reports [`GenError::CantPlace`] for rocks exactly when the sea is too small.
+/// **Main 2.3** step 5: a rock may not be a corner nor adjacent to one, and must be on water.
+///
+/// Panics unless [`GenError::CantPlace`] for rocks is returned when no cell, or too few cells, are
+/// left: at radius 1 none, at radius 2 only the centre. No islands or cliffs are requested, so
+/// steps 3 and 4 cannot fail first.
 fn fails_to_place_rocks<C: Chart>() {
-    let cases = [
-        (1, 0, 0, 1, true),
-        (2, 0, 0, 1, false),
-        (2, 0, 1, 1, true),
-        (2, 1, 0, 7, true),
-    ]
-    .map(|(radius, islands, cliffs, rocks, fails)| {
-        (
-            sea(radius)
-                .with_island_count(islands)
-                .with_cliff_count(cliffs)
-                .with_rock_count(rocks),
-            fails,
-        )
+    let cases = [(1, 1), (2, 2)].map(|(radius, rocks)| {
+        sea(radius)
+            .with_island_count(0)
+            .with_cliff_count(0)
+            .with_rock_count(rocks)
     });
     check_step::<C>(&cases, GenError::CantPlace { item: GenErrItem::Rock });
 }
 
-/// Panics if step 6 ever reports [`GenError::WaterNotConnected`] for the default [`Params`].
-fn never_fails_with_disconnected_water<C: Chart>() {
-    let cases = [(Params::default(), false); 100];
-    check_step::<C>(&cases, GenError::WaterNotConnected);
+/// **Main 2.3** step 6: water must be connected by clear water alone.
+///
+/// With no islands, cliffs or rocks every cell is clear water, and the hexagon is connected, so
+/// panics if generation ever returns [`GenError::WaterNotConnected`].
+fn open_sea_is_connected<C: Chart>() {
+    let open = Params::default()
+        .with_island_count(0)
+        .with_cliff_count(0)
+        .with_rock_count(0);
+    assert_ne!(
+        error_for::<C>(&open),
+        Some(GenError::WaterNotConnected),
+        "a sea with no land and no rocks is connected"
+    );
 }
 
-/// Panics unless step 7 reports [`GenError::CantPlace`] for the treasure exactly when the sea is too small.
+/// **Main 2.3** step 7: the Treasure is not a corner nor adjacent to one, nor adjacent to land.
+///
+/// Panics unless [`GenError::CantPlace`] for the treasure is returned when no cell qualifies: at
+/// radius 1 every cell is a corner or touches one.
 fn fails_to_place_treasure<C: Chart>() {
-    let cases = [(1, true), (2, false)].map(|(radius, fails)| {
-        (
-            sea(radius).with_island_count(0).with_cliff_count(0).with_rock_count(0),
-            fails,
-        )
-    });
+    let empty = sea(2).with_island_count(0).with_cliff_count(0).with_rock_count(0);
     check_step::<C>(
-        &cases,
+        &[empty],
         GenError::CantPlace {
             item: GenErrItem::Treasure,
         },
     );
 }
 
-/// Panics unless step 9 reports [`GenError::Unsolvable`] on a sea with too few clues.
+/// **Main 2.3** step 9 and **Main 4.3** sufficiency: the Clues must narrow the sea to a single cell.
+///
+/// With no islands there are no Clues, and a radius-10 sea leaves many candidate cells, so panics
+/// unless generation returns [`GenError::Unsolvable`].
 fn fails_when_unsolvable<C: Chart>() {
     let params = Params::default()
         .with_archipelago_radius(10)
@@ -132,15 +151,14 @@ fn fails_when_unsolvable<C: Chart>() {
         .with_island_count(0)
         .with_cliff_count(0)
         .with_rock_count(0);
-    check_step::<C>(&[(params, true)], GenError::Unsolvable);
+    check_step::<C>(&[params], GenError::Unsolvable);
 }
 
-/// Panics if the default [`Params`] never generate a [`Chart`], even after many seeds.
-fn succeeds_with_default_params<C: Chart>() {
-    generate_with::<C>(&Params::default());
-}
-
-/// Panics if generating twice with the same `(seed, params)` gives observably different charts.
+/// **Main 10.1**: the same seed must give the same world.
+///
+/// Generates with the default [`Params`] (which also shows they can succeed) and again with the
+/// accepted seed, then panics if any observable field differs, map included. Only the in-process
+/// half of **Main 10.1** is checked; comparing across two processes is out of scope.
 fn is_deterministic<C: Chart>() {
     let params = Params::default();
     let (seed, first) = generate_with::<C>(&params);

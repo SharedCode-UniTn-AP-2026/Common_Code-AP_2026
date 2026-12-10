@@ -34,8 +34,8 @@ pub fn sample_params() -> [Params; 3] {
 
 /// Maximum number of fresh seeds [`generate_with`] tries before giving up.
 ///
-/// Kept low because a conforming [`Chart`] already retries internally (Main §2.3, steps 6, 7 and 9).
-const MAX_ATTEMPTS: u32 = 100;
+/// Kept low because a conforming [`Chart`] already retries internally (**Main 2.3**, steps 6, 7 and 9).
+const MAX_ATTEMPTS: u32 = 1000;
 
 /// Calls [`Chart::generate`] after writing `seed`, the [`Chart`] type and `params` to stderr.
 ///

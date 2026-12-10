@@ -113,6 +113,7 @@ Settled:
 12. `weather_seed::does_not_replay_generation_stream` is rewritten as a labelled heuristic: `generate(chart.weather_seed(), &params)` must not rebuild the same map (no `same_weather` conjunct); a failed generation passes explicitly with a comment. It catches a Chart that exposes its accepted generation seed (e.g. `seed + k` after retries) as the weather seed. The doc comment says Main §2.5 calls full independence undetectable from outside.
 13. Formatting: the author's instruction overrides AGENTS.md's `style: format code` commit. The agent runs `cargo fmt` so every change it shows already passes `rustfmt`, and never commits.
 14. One plan directory for the whole refactor: `.agents/plans/plan-2026-12-10-003/` holds a single `plan.md` (written before step 0, with a section per step) and a single `result.md` (a section appended after each step). No per-step plan directories.
+15. Citation format in doc comments: bold, no `§`: `**Main 2.3**`, `**Protocol 8.2**` (for example `/// **Main 2.3** step 4: …`). Supersedes the `Main §10.5` format suggested in the analysis.
 
 Open: none.
 
@@ -134,6 +135,15 @@ One `plan.md` and one `result.md` cover the whole refactor. Each step below is o
 Effect on existing tests: both `is_deterministic` tests now also compare the map and params; the purity checks (removed in later steps) use `Observed` until then.
 
 ## Step 1 — `generate`
+
+Every test cites Main §2.3 (the step it checks) or §10.1.
+
+1. **Error tests keep only configurations that fail for every seed.** `check_step` takes a list of `Params` and asserts the exact `GenError` for each. The `fails: false` cases of islands, cliffs, rocks and treasure are dropped: they assert "not this error" on a sea with a single free cell, which a correct Chart that samples placements randomly may still miss (seed-dependent), and `assert_ne!` passes when generation fails for any other reason. Cases that need an earlier random placement to succeed first (cliffs or rocks after an island on a radius-2 sea) are replaced by cases that request nothing earlier, so the earlier step cannot fail first.
+2. **`fails_with_vision_range_too_high` keeps its accepted case**, as a separate assertion: step 2 is a pure parameter check, so "radius 2, vision 1 is not refused" holds for every seed.
+3. **`never_fails_with_disconnected_water` becomes `open_sea_is_connected`:** with no islands, cliffs or rocks all water is clear and the hexagon is connected, so generation must never return `WaterNotConnected`. Holds for every seed; replaces 100 generations with default params, which a correct Chart may fail by exhausting its attempts.
+4. **`succeeds_with_default_params` is removed:** `is_deterministic` already calls `generate_with` on the default `Params`, which panics if 100 seeds all fail.
+5. **`is_deterministic`** keeps the `Observed` comparison from step 0; its doc says cross-process determinism is out of scope (decision 11).
+6. The public `generate` doc states what passing guarantees.
 ## Step 2 — `params`, `map`, `weather_seed`
 ## Step 3 — `round`, `outcome`, `apply`
 ## Step 4 — `advance_round`
