@@ -131,7 +131,7 @@ fn open_sea_is_connected<C: Chart>() {
 /// Panics unless [`GenError::CantPlace`] for the treasure is returned when no cell qualifies: at
 /// radius 1 every cell is a corner or touches one.
 fn fails_to_place_treasure<C: Chart>() {
-    let empty = sea(2).with_island_count(0).with_cliff_count(0).with_rock_count(0);
+    let empty = sea(2).with_island_count(0).with_cliff_count(1).with_rock_count(0);
     check_step::<C>(
         &[empty],
         GenError::CantPlace {
