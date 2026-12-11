@@ -92,6 +92,11 @@ version = "0.1.0"
 [[package]]
 name = "ap-2026-common-code-shiptrait"
 version = "0.1.0"
+dependencies = [
+ "ap-2026-common-code-geometry",
+ "ap-2026-common-code-messages",
+ "crossbeam-channel",
+]
 
 [[package]]
 name = "ap-2026-common-code-views"
