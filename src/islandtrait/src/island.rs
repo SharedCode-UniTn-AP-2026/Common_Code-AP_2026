@@ -159,8 +159,8 @@ pub trait Island {
     /// away from this Island or when `ship` sinks while moored here.
     /// The berth must be free before the Chart validates the next action.
     ///
-    /// The Island's policy determines whether unfinished waiting progress
-    /// carries over to a later visit.
+    /// If `ship` leaves before completing its wait, its waiting progress
+    /// is reset: mooring here again starts a new wait.
     fn leave_berth(&mut self, ship: ShipId);
 
     /// Handles a Clue request from `ship` according to the Island's policy.
