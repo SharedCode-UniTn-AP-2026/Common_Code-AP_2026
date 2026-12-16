@@ -14,11 +14,11 @@ use crate::{
     channels::{
         channel_generation::{AdmiraltyEndpoints, ChannelGeneration, ChannelGenerationInterface, ChannelGenerator},
         channel_types::{
-            AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, CartographerToAdmiraltyChannel,
+            AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, CartographerToAdmiraltyChannel, SentSubmission,
             ShipToAdmiraltyChannel,
         },
     },
-    messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
+    messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty},
 };
 
 /// Implements the low-level channel generation mechanisms using
@@ -55,8 +55,8 @@ impl<T: Map + Clone + PartialEq + Send> ChannelGeneration<T> for ChannelGenerato
     /// The Ship-owned sender and Admiralty-owned receiver.
     fn generate_channels_ship_to_admiralty(
         channel_capacity: usize,
-    ) -> (Sender<ShipToAdmiralty>, Receiver<ShipToAdmiralty>) {
-        bounded::<ShipToAdmiralty>(channel_capacity)
+    ) -> (Sender<SentSubmission>, Receiver<SentSubmission>) {
+        bounded::<SentSubmission>(channel_capacity)
     }
 
     /// Creates a bounded channel carrying messages from the Admiralty

@@ -10,12 +10,53 @@
 //! messages defined for the corresponding communication direction
 //! can be sent or received.
 
+use std::time::Instant;
+
 use crossbeam_channel::{Receiver, Sender};
 use geometry::Map;
 
 use crate::messages::message_types::{
     AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty,
 };
+
+/// A Ship's message with the moment it was sent, which is the moment it arrived in the channel.
+///
+/// The Admiralty compares that moment with the deadline, so a submission sent in time is accepted
+/// however late the Admiralty reads it. The only constructor takes the current time.
+#[derive(Debug)]
+pub struct SentSubmission {
+    message: ShipToAdmiralty,
+    sent_at: Instant,
+}
+
+impl SentSubmission {
+    /// Records `message` as sent now. Call it just before sending.
+    #[must_use]
+    pub fn now(message: ShipToAdmiralty) -> Self {
+        Self {
+            message,
+            sent_at: Instant::now(),
+        }
+    }
+
+    /// The message that was sent.
+    #[must_use]
+    pub fn message(&self) -> &ShipToAdmiralty {
+        &self.message
+    }
+
+    /// The moment the message was sent.
+    #[must_use]
+    pub fn sent_at(&self) -> Instant {
+        self.sent_at
+    }
+
+    /// Takes the message, dropping the time it was sent.
+    #[must_use]
+    pub fn into_message(self) -> ShipToAdmiralty {
+        self.message
+    }
+}
 
 /// Bidirectional communication endpoint owned by a Ship.
 ///
@@ -26,7 +67,7 @@ use crate::messages::message_types::{
 /// used in messages received from the Admiralty.
 pub struct ShipToAdmiraltyChannel<T: Map + Clone + PartialEq + Send> {
     /// Sender for outgoing messages directed to the Admiralty.
-    pub tx: Sender<ShipToAdmiralty>,
+    pub tx: Sender<SentSubmission>,
 
     /// Receiver for incoming messages sent by the Admiralty.
     pub rx: Receiver<AdmiraltyToShip<T>>,
@@ -45,7 +86,7 @@ impl<T: Map + Clone + PartialEq + Send> ShipToAdmiraltyChannel<T> {
     ///
     /// A bidirectional endpoint owned by the Ship.
     #[must_use]
-    pub fn new(tx: Sender<ShipToAdmiralty>, rx: Receiver<AdmiraltyToShip<T>>) -> Self {
+    pub fn new(tx: Sender<SentSubmission>, rx: Receiver<AdmiraltyToShip<T>>) -> Self {
         Self { tx, rx }
     }
 }
@@ -65,7 +106,7 @@ pub struct AdmiraltyToShipChannel<T: Map + Clone + PartialEq + Send> {
     pub tx: Sender<AdmiraltyToShip<T>>,
 
     /// Receiver for incoming messages originating from the Ship.
-    pub rx: Receiver<ShipToAdmiralty>,
+    pub rx: Receiver<SentSubmission>,
 }
 
 impl<T: Map + Clone + PartialEq + Send> AdmiraltyToShipChannel<T> {
@@ -81,7 +122,7 @@ impl<T: Map + Clone + PartialEq + Send> AdmiraltyToShipChannel<T> {
     ///
     /// A bidirectional endpoint owned by the Admiralty for this Ship.
     #[must_use]
-    pub fn new(tx: Sender<AdmiraltyToShip<T>>, rx: Receiver<ShipToAdmiralty>) -> Self {
+    pub fn new(tx: Sender<AdmiraltyToShip<T>>, rx: Receiver<SentSubmission>) -> Self {
         Self { tx, rx }
     }
 }

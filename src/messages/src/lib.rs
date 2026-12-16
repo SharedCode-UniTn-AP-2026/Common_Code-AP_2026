@@ -18,7 +18,8 @@
 //! each letter it relays.
 //!
 //! A line with `dir` `send` records an attempt: if the message could not be sent, a `WARN` line follows.
-//! The submissions that `receive_from_ship` discards are counted in one `WARN` line and not logged one by one.
+//! The submissions that `receive_from_ship` and `receive_from_ship_or_cartographer` discard are counted in `WARN` lines,
+//! one for those of other rounds and one for late ones, and not logged one by one.
 //! The old submissions removed when a `RoundOpen` is sent are not logged. A `TimeOut` is not logged,
 //! because the Admiralty reports missed deadlines itself. Once the disconnection of the Cartographer
 //! has been logged, later calls return `NonExistent` without another line.
@@ -69,6 +70,14 @@
 //! }
 //! ```
 //!
+//! ## Cartographer commands during a round
+//! `receive_from_ship` does not return until the Ship answers or the deadline passes. To act on a command such as
+//! `ExpireTurn` before that, the Admiralty calls
+//! [`receive_from_ship_or_cartographer`](crate::api::admiralty::AdmiraltyMessageManager::receive_from_ship_or_cartographer),
+//! whose documentation has an example. The example also handles `Pause` and `Resume`, using
+//! [`extend_deadlines`](crate::api::admiralty::AdmiraltyMessageManager::extend_deadlines) so that a pause does not
+//! use up the Ships' time.
+//!
 //! # Links
 //! Links to the most important types and traits that you will need to implement your component.
 //!
@@ -108,8 +117,6 @@ pub mod messages;
 // TODO:
 // - (Opzionale) Implementare una logica di macchina a stati (come visto  lezione nel video) per ottimizzare il ciclo di vita dei messaggi
 //      Eg: Welcome ->RoundOpen / RoundOpen -> Result, Gameover / Result -> RoundOpen
-//
-// - (Opzionale) Implementare un sistema di Interrupt per i messaggi Admiralty-Cartographer
 //
 // REFLECT ON MAIN:
 // - Rejections moved inside RoundResult so that a ship recieves both

@@ -10,6 +10,7 @@ use crate::{
             ship_definitions::{ShipChannelManager, ShipMessageManager},
         },
     },
+    channels::channel_types::SentSubmission,
     messages::message_types::{AdmiraltyToShip, ShipToAdmiralty},
 };
 
@@ -22,7 +23,7 @@ impl<T: Map + Clone + PartialEq + Send> ShipMessageManager<T> for ShipChannelMan
             Some(self.ship_id),
         );
         message.log(ctx);
-        match self.admiralty_channel.tx.try_send(message) {
+        match self.admiralty_channel.tx.try_send(SentSubmission::now(message)) {
             Ok(()) => CommsOutcome::Success(None),
             Err(TrySendError::Full(_)) => {
                 warn(ctx, Fields::default(), "Channel to admiralty is full. Message dropped.");

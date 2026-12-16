@@ -8,7 +8,7 @@
 // Re-export participant-specific channel managers, message management
 // interfaces, and the function used to initialize all channel managers.
 pub use crate::api::{
-    admiralty::{AdmiraltyChannelManager, AdmiraltyMessageManager},
+    admiralty::{AdmiraltyChannelManager, AdmiraltyMessageManager, ShipOrCartographer},
     cartographer::{CartographerChannelManager, CartographerMessageManager},
     generate_all_channel_managers,
     ship::{ShipChannelManager, ShipMessageManager},

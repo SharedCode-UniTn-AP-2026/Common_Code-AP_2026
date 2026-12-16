@@ -12,9 +12,10 @@ use shared::ShipId;
 
 use crate::{
     channels::channel_types::{
-        AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, CartographerToAdmiraltyChannel, ShipToAdmiraltyChannel,
+        AdmiraltyToCartographerChannel, AdmiraltyToShipChannel, CartographerToAdmiraltyChannel, SentSubmission,
+        ShipToAdmiraltyChannel,
     },
-    messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty, ShipToAdmiralty},
+    messages::message_types::{AdmiraltyToCartographer, AdmiraltyToShip, CartographerToAdmiralty},
 };
 
 /// Groups all communication endpoints owned by the Admiralty.
@@ -88,7 +89,7 @@ pub(super) trait ChannelGeneration<T: Map + Clone + PartialEq + Send> {
     /// The Ship-owned sender followed by the Admiralty-owned receiver.
     fn generate_channels_ship_to_admiralty(
         channel_capacity: usize,
-    ) -> (Sender<ShipToAdmiralty>, Receiver<ShipToAdmiralty>);
+    ) -> (Sender<SentSubmission>, Receiver<SentSubmission>);
 
     /// Creates a bounded channel for messages sent from the Admiralty
     /// to the Cartographer.

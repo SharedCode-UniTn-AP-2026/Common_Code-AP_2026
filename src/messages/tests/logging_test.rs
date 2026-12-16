@@ -57,6 +57,58 @@ fn assert_received<T>(outcome: &CommsOutcome<T>) {
     assert!(matches!(outcome, CommsOutcome::Success(Some(_))));
 }
 
+fn send_to_a_dropped_cartographer() {
+    let (mut admiralty, _ships, cartographer) = generate_all_channel_managers::<DefaultMap>(1);
+    drop(cartographer);
+    assert!(matches!(
+        admiralty.send_to_cartographer(new_admiralty_to_cartographer()),
+        CommsOutcome::NonExistent
+    ));
+}
+
+fn interrupt_a_wait_then_lose_the_cartographer() {
+    let (mut admiralty, ships, cartographer) = generate_all_channel_managers::<DefaultMap>(3);
+    assert_sent(&admiralty.send_to_ship(ShipId(1), round_open(60, 1000)));
+    assert_sent(&cartographer.send_to_admiralty(CartographerToAdmiralty::Step));
+    assert_received(&admiralty.receive_from_ship_or_cartographer(ShipId(1)));
+    drop(cartographer);
+    for round in 60..=61 {
+        assert_sent(&admiralty.send_to_ship(ShipId(1), round_open(round, 200)));
+        assert!(matches!(
+            admiralty.receive_from_ship_or_cartographer(ShipId(1)),
+            CommsOutcome::TimeOut
+        ));
+    }
+
+    assert_sent(&admiralty.send_to_ship(ShipId(2), round_open(62, 20)));
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert_sent(&ships[&ShipId(2)].send_to_admiralty(submit(62, 62)));
+    assert!(matches!(admiralty.receive_from_ship(ShipId(2)), CommsOutcome::TimeOut));
+}
+
+fn assert_interrupted_wait_logged(output: &str) {
+    let late_warning = only_line(output, &[("level", "WARN"), ("round", "62")]);
+    assert_eq!(value(late_warning, "target"), Some("admiralty"));
+    assert_eq!(
+        value(late_warning, "message"),
+        Some("Discarded 1 submissions sent after the deadline.")
+    );
+    let step_received = only_line(output, &[("kind", "Step"), ("dir", "recv")]);
+    assert_eq!(value(step_received, "target"), Some("admiralty"));
+    only_line(
+        output,
+        &[
+            ("level", "WARN"),
+            ("target", "admiralty"),
+            ("dir", "recv"),
+            (
+                "message",
+                "Channel to cartographer is disconnected. The game continues without it.",
+            ),
+        ],
+    );
+}
+
 #[test]
 fn channel_managers_log_messages_and_failures() {
     assert!(
@@ -103,13 +155,8 @@ fn channel_managers_log_messages_and_failures() {
         CommsOutcome::NonExistent
     ));
 
-    let (mut admiralty_without_cartographer, _ships, dropped_cartographer) =
-        generate_all_channel_managers::<DefaultMap>(1);
-    drop(dropped_cartographer);
-    assert!(matches!(
-        admiralty_without_cartographer.send_to_cartographer(new_admiralty_to_cartographer()),
-        CommsOutcome::NonExistent
-    ));
+    send_to_a_dropped_cartographer();
+    interrupt_a_wait_then_lose_the_cartographer();
 
     let output = String::from_utf8(buffer.0.lock().expect("poisoned lock").clone()).expect("logs are UTF-8");
 
@@ -171,6 +218,8 @@ fn channel_managers_log_messages_and_failures() {
     let cartographer_gone_warning = only_line(&output, &[("level", "WARN"), ("target", "admiralty"), ("round", "1")]);
     assert_eq!(value(cartographer_gone_warning, "dir"), Some("send"));
     assert!(value(cartographer_gone_warning, "message").is_some_and(|text| text.contains("disconnected")));
+
+    assert_interrupted_wait_logged(&output);
 
     only_line(&output, &[("kind", "SetMode"), ("dir", "send")]);
     only_line(&output, &[("kind", "SetMode"), ("dir", "recv")]);
