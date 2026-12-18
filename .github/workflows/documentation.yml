@@ -25,10 +25,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Test documentation examples
-        run: cargo test --workspace --doc
+        run: cargo test --workspace --doc --all-features
 
       - name: Generate Rust documentation
-        run: cargo doc --workspace --no-deps
+        run: cargo doc --workspace --no-deps --all-features
         env:
           RUSTDOCFLAGS: "-D warnings"
 
