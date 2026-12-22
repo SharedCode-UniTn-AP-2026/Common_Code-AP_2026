@@ -1,6 +1,6 @@
 use super::helpers::{
     ALL_SHIPS, Observed, act, actual_positions, approach, generate_with, hold_round, hull, is_upwind, play_round,
-    position, sail, sea_with_open_rock, small_sea, wait_for_wind,
+    position, sail, sail_to_island, sea_with_open_rock, small_sea, wait_for_wind,
 };
 use crate::Chart;
 use geometry::{Cell, Map, Terrain, visible};
@@ -20,7 +20,8 @@ const WIND_WINDOW: u32 = 60;
 /// - `Hold` and `Declare` are accepted for every ship afloat, also after a wrong declaration;
 /// - a `Move` is judged by the four conditions of **Main 5.4**: neighbour, water inside the sea
 ///   (a rock included), wind, and free cell, the last as it stands when the action is judged;
-/// - `Moor` is rejected for an island out of reach or unknown, and `AskClue` is accepted only
+/// - `Moor` is rejected for an island out of reach or unknown, never for want of a berth at an island
+///   where nobody is moored, and `AskClue` is accepted only
 ///   while moored;
 /// - `Bombard` needs a target that is another ship, visible, in range and afloat, ally or not;
 /// - proposals, acceptances and breaks follow **Main 5.7**;
@@ -38,6 +39,7 @@ pub fn validate<C: Chart>() {
     let (_, mut chart) = generate_with::<C>(&Params::default());
 
     rejects_out_of_roster_ids_in_actions(&chart);
+    rejects_actions_by_a_ship_that_does_not_exist(&chart);
     rejects_ask_clue_when_not_moored(&chart);
     rejects_break_alliance_when_not_allied(&chart);
     accepts_hold_and_declare(&chart);
@@ -49,6 +51,7 @@ pub fn validate<C: Chart>() {
     rejects_moves_onto_occupied_cells::<C>();
     accepts_moves_onto_rocks::<C>();
     rejects_moves_onto_land_and_judges_mooring::<C>();
+    empty_island_has_a_berth::<C>();
     judges_bombard_by_range::<C>();
     rejects_bombard_on_hidden_ships::<C>();
     judges_proposals::<C>();
@@ -106,6 +109,16 @@ fn rejects_out_of_roster_ids_in_actions<C: Chart>(chart: &C) {
         assert_rejected(chart, ShipId(0), Action::Bombard { target: unknown });
         assert_rejected(chart, ShipId(0), Action::ProposeAlliance { to: unknown });
         assert_rejected(chart, ShipId(0), Action::AcceptAlliance { proposer: unknown });
+    }
+}
+
+/// **Main 10.3**: a reference to a Ship that does not exist is rejected, not a reason to panic. The
+/// spec names no [`Rejection`] for it, so any rejection is accepted.
+///
+/// Panics unless `ShipId(6)` and `ShipId(255)` are refused every one of [`every_action`].
+fn rejects_actions_by_a_ship_that_does_not_exist<C: Chart>(chart: &C) {
+    for unknown in [ShipId(6), ShipId(255)] {
+        rejects_every_action(chart, unknown, position(chart, ShipId(0)));
     }
 }
 
@@ -231,7 +244,7 @@ fn rejects_moves_onto_occupied_cells<C: Chart>() {
 /// Ship 0 sails next to a rock and waits for the wind. Panics unless it may enter the rock.
 fn accepts_moves_onto_rocks<C: Chart>() {
     let ship = ShipId(0);
-    let (mut chart, rocks) = sea_with_open_rock::<C>();
+    let (mut chart, rocks) = sea_with_open_rock::<C>(&small_sea());
     let beside = |rock: &Cell, cell: Cell| rock.distance(cell) == 1;
 
     let from = sail_to_clear(&mut chart, ship, |_, cell| rocks.iter().any(|rock| beside(rock, cell)));
@@ -296,6 +309,31 @@ fn rejects_moor_out_of_reach<C: Chart>(chart: &C, ship: ShipId) {
     for island in (0..=u8::MAX).map(IslandId) {
         if !around.contains(&Some(Terrain::Island(island))) {
             assert_rejected(chart, ship, Action::Moor { island });
+        }
+    }
+}
+
+/// **Protocol 11.1**: `IslandRefused` is an Island turning a Ship away; `NoBerth` is a full one.
+///
+/// An Island must serve every Ship in the end (**Main 4.1**), so it has at least one berth, which is
+/// free while nobody is moored. Ship 0 waits next to each Island in turn, for a few rounds because an
+/// Island may change its mind. Panics if `Moor` is refused with anything but
+/// [`Rejection::IslandRefused`].
+fn empty_island_has_a_berth<C: Chart>() {
+    let ship = ShipId(0);
+    let (_, mut chart) = generate_with::<C>(&small_sea());
+    for island in (0..chart.params().island_count).map(IslandId) {
+        sail_to_island(&mut chart, ship, island);
+        for _ in 0..10 {
+            if let Err(reason) = chart.validate(ship, &Action::Moor { island }) {
+                let round = chart.round();
+                assert_eq!(
+                    reason,
+                    Rejection::IslandRefused,
+                    "round {round}: {island:?} is in reach of {ship:?} and nobody is moored there"
+                );
+            }
+            hold_round(&mut chart);
         }
     }
 }
@@ -498,12 +536,13 @@ fn every_action(from: Cell) -> Vec<Action> {
     actions
 }
 
-/// **Main 5.6**: a sunk Ship takes no further actions, not even `Hold`.
+/// A Ship that is out of the game takes no action, not even `Hold`: one that sank (**Main 5.6**), or
+/// one that never existed (**Main 10.3**).
 ///
-/// Panics unless each of [`every_action`] from `grave`, the last cell of `sunk`, is rejected.
-fn rejects_every_action<C: Chart>(chart: &C, sunk: ShipId, grave: Cell) {
-    for action in every_action(grave) {
-        assert_rejected(chart, sunk, action);
+/// Panics unless each of [`every_action`] from `cell` is rejected for `ship`.
+fn rejects_every_action<C: Chart>(chart: &C, ship: ShipId, cell: Cell) {
+    for action in every_action(cell) {
+        assert_rejected(chart, ship, action);
     }
 }
 

@@ -1,15 +1,15 @@
 use super::helpers::{
     ALL_SHIPS, Observed, act, actual_positions, adjacent_island, ally, approach, assert_views_consistent, clear_water,
     generate_reported, generate_with, hold_round, is_moored, moor, owned_clues, play_round, position, sail,
-    sea_with_open_rock, small_sea, universal_true_clue, wait_for_wind,
+    sail_to_island, sea_with_open_rock, small_sea, universal_true_clue, wait_for_wind,
 };
 use crate::Chart;
 use geometry::{Cell, Map, visible};
 use messages::messages::info_types::Action;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
-use shared::{IslandId, Params, ShipId};
-use std::collections::BTreeSet;
+use shared::{IslandId, Params, Round, ShipId};
+use std::collections::{BTreeMap, BTreeSet};
 use views::{Event, Report};
 
 /// Rounds played by the scenario where every ship holds.
@@ -33,6 +33,9 @@ const GAME_ROUNDS: u32 = 100;
 /// - striking a rock is told to the ship that struck it and to no ship that cannot see the rock,
 ///   and a ship sunk that way has no killer and no heir;
 /// - mooring and the answer to `AskClue` are told to the ship concerned only;
+/// - the visits an Island tells of are told to the moored ship only, and really happened;
+/// - the spectator view holds the reports of the round just closed, and the views of the ships agree
+///   with it, a sunk ship seeing nobody;
 /// - over a game of random legal actions the state stays valid after every round, and replaying
 ///   the same actions from the same seed gives the same reports and the same observable state.
 ///
@@ -51,6 +54,7 @@ pub fn advance_round<C: Chart>() {
     kill_is_told_to_the_killer::<C>();
     rock_is_told_to_the_ship_and_has_no_killer::<C>();
     island_events_are_private::<C>();
+    visits_told_are_true_and_private::<C>();
     random_game_is_valid_and_replayable::<C>();
 }
 
@@ -176,7 +180,8 @@ fn shot_is_told_to_those_who_see_the_target<C: Chart>() {
 /// Ship 0 sinks ship 1, which holds a clue and is allied to ship 2. Who else is told of the
 /// sinking is not checked for ship 2, which saw the victim until it sank. Panics unless ship 0 is
 /// told of the kill and is the only one told of the victim's clues, or if the end of the alliance
-/// is reported, or if ships 3, 4 and 5, out of sight, are told anything.
+/// is reported, or if ships 3, 4 and 5, out of sight, are told anything, or if a view or the
+/// spectator's record of the round is wrong afterwards.
 fn kill_is_told_to_the_killer<C: Chart>() {
     let params = small_sea();
     let (_, mut chart) = generate_with::<C>(&params);
@@ -220,6 +225,8 @@ fn kill_is_told_to_the_killer<C: Chart>() {
         "an alliance ended by a sinking must not be announced"
     );
     assert_only_told(&reports, &[killer, victim, partner], "the others cannot see the victim");
+    assert_spectator_has(&chart, &reports);
+    assert_views_consistent(&chart);
 }
 
 /// **Main 2.2** and **Main 5.6**: a rock damages the Ship that enters it, and a Ship it sinks is
@@ -230,7 +237,7 @@ fn kill_is_told_to_the_killer<C: Chart>() {
 /// not told of the rock it survives, if a ship that cannot see the rock is told anything, or if
 /// the sinking is given a killer or an heir.
 fn rock_is_told_to_the_ship_and_has_no_killer<C: Chart>() {
-    let (mut chart, rocks) = sea_with_open_rock::<C>();
+    let (mut chart, rocks) = sea_with_open_rock::<C>(&small_sea());
     let ship = ShipId(0);
     let radius = chart.params().archipelago_radius;
     chart.learn(ship, &[universal_true_clue(radius)]);
@@ -303,6 +310,46 @@ fn island_events_are_private<C: Chart>() {
     assert_only_told(&reports, &[ship], "the answer of an Island is private");
 }
 
+/// **Main 4.1**: an Island never lies; **Protocol 8.2**: the Chart drops the history entries it has
+/// no record of, and reports [`Event::Visitors`] only to the moored Ship.
+///
+/// Three ships moor at each Island, twice, one after the other. An Island need not disclose anything,
+/// so silence passes. Panics if another ship is told anything, if a ship is told of its own visits,
+/// or if a visit told never happened.
+fn visits_told_are_true_and_private<C: Chart>() {
+    let (_, mut chart) = generate_with::<C>(&small_sea());
+    for island in (0..chart.params().island_count).map(IslandId) {
+        let mut happened: BTreeMap<ShipId, BTreeSet<Round>> = BTreeMap::new();
+        for ship in ALL_SHIPS[..3].repeat(2) {
+            let home = position(&chart, ship);
+            sail_to_island(&mut chart, ship, island);
+            let reports = moor(&mut chart, ship, island);
+            assert_only_told(&reports, &[ship], "what an Island tells is private");
+
+            for Report { event, .. } in &reports {
+                let Event::Visitors { visits, .. } = event else {
+                    continue;
+                };
+                assert!(
+                    !visits.contains_key(&ship),
+                    "{event:?} tells {ship:?} of its own visits"
+                );
+                for (visitor, rounds) in visits {
+                    assert!(
+                        rounds
+                            .iter()
+                            .all(|round| happened.get(visitor).is_some_and(|known| known.contains(round))),
+                        "{event:?} tells of a visit of {visitor:?} that never happened, only {happened:?} did"
+                    );
+                }
+            }
+            // `moor` closed the round in which the ship moored.
+            happened.entry(ship).or_default().insert(chart.round() - 1);
+            sail(&mut chart, ship, |cell| cell == home);
+        }
+    }
+}
+
 /// **Main 10.5** Application: no two Ships share a cell, none is on land or outside the sea, hulls
 /// stay within hull strength, and no Ship moves more than one cell in a round. **Main 10.1**: the
 /// same seed and the same actions give the same game.
@@ -334,6 +381,7 @@ fn random_game_is_valid_and_replayable<C: Chart>() {
 
         // Water, map bounds and hulls of the ships afloat are checked by the views.
         assert_views_consistent(&chart);
+        assert_spectator_has(&chart, &reports);
         let mut taken = BTreeSet::new();
         for (ship, cell) in actual_positions(&chart) {
             let Some(cell) = cell else { continue };
@@ -429,6 +477,18 @@ fn assert_recipients_are_concerned<C: Chart>(chart: &C, actions: &[(ShipId, Acti
             }
             Event::Fired { .. } | Event::StruckRock { .. } | Event::Sunk { .. } => {}
         }
+    }
+}
+
+/// **Protocol 10.1**: the Cartographer receives the complete state, whose
+/// [`events`](views::SpectatorView::events) record the reports of the round.
+///
+/// Reports of earlier rounds may be there too: the spec does not say. Panics if one of `reports`,
+/// just returned by `advance_round`, is missing.
+fn assert_spectator_has<C: Chart>(chart: &C, reports: &[Report]) {
+    let events = chart.spectator_view().events;
+    for report in reports {
+        assert!(events.contains(report), "{report:?} is missing from the spectator view");
     }
 }
 

@@ -260,6 +260,34 @@ pub fn clear_water<C: Chart>(chart: &C) -> BTreeSet<Cell> {
     chart.map().clear_cells().collect()
 }
 
+/// Sails `ship` to the nearest clear cell next to `island`.
+///
+/// # Panics
+///
+/// Panics as [`sail`] does.
+pub fn sail_to_island<C: Chart>(chart: &mut C, ship: ShipId, island: IslandId) -> Cell {
+    let berths: BTreeSet<Cell> = clear_water(chart)
+        .into_iter()
+        .filter(|cell| {
+            let around = cell.neighbours().map(|next| chart.map().terrain(next));
+            around.contains(&Some(Terrain::Island(island)))
+        })
+        .collect();
+    sail(chart, ship, |cell| berths.contains(&cell))
+}
+
+/// **Main 2.3** step 7: the cells that may hold the Treasure, which are clear water, not adjacent to
+/// land, and neither a corner nor adjacent to one.
+#[must_use]
+pub fn treasure_candidates<C: Chart>(chart: &C) -> BTreeSet<Cell> {
+    let map = chart.map();
+    let corners = map.corners();
+    map.clear_cells()
+        .filter(|cell| cell.neighbours().into_iter().all(|next| !map.is_land(next)))
+        .filter(|cell| corners.iter().all(|corner| corner.distance(*cell) > 1))
+        .collect()
+}
+
 /// An Island with land next to `cell`, if there is one.
 #[must_use]
 pub fn adjacent_island<C: Chart>(chart: &C, cell: Cell) -> Option<IslandId> {
@@ -271,7 +299,7 @@ pub fn adjacent_island<C: Chart>(chart: &C, cell: Cell) -> Option<IslandId> {
         })
 }
 
-/// A [`small_sea`] with at least one rock that can be entered from clear water, and all such rocks.
+/// A sea of `params` with at least one rock that can be entered from clear water, and all such rocks.
 ///
 /// **Main 2.3** lets a rock lie anywhere away from the corners, even walled in by land, so a sea
 /// without such a rock is legal and is drawn again.
@@ -279,9 +307,9 @@ pub fn adjacent_island<C: Chart>(chart: &C, cell: Cell) -> Option<IslandId> {
 /// # Panics
 ///
 /// Panics if a hundred seas in a row have none, or if generation keeps failing.
-pub fn sea_with_open_rock<C: Chart>() -> (C, BTreeSet<Cell>) {
+pub fn sea_with_open_rock<C: Chart>(params: &Params) -> (C, BTreeSet<Cell>) {
     for _ in 0..100 {
-        let (_, chart) = generate_with::<C>(&small_sea());
+        let (_, chart) = generate_with::<C>(params);
         let clear = clear_water(&chart);
         let rocks: BTreeSet<Cell> = chart
             .map()
@@ -436,17 +464,24 @@ impl Observed {
     }
 }
 
-/// Verifies that every ship's [`ShipView`] matches `spectator_view` and leaks no
-/// out-of-sight rival positions.
+/// Verifies that every ship's [`ShipView`] matches `spectator_view`, which also embeds it
+/// (**Protocol 10.1**), and leaks no out-of-sight rival positions.
 ///
 /// # Panics
 ///
 /// Panics if a ship sees a rival outside `visible()` (for itself and any ally), fails
-/// to see a visible rival, or has inconsistent self state.
+/// to see a visible rival, or has inconsistent self state, if a sunk ship sees anybody, or if the
+/// spectator view embeds another view than the one `view_for` returns.
 pub fn assert_views_consistent<C: Chart>(chart: &C) {
     let positions = actual_positions(chart);
+    let spectator = chart.spectator_view();
 
     for &viewer in &ALL_SHIPS {
+        assert_eq!(
+            spectator.ship_views.get(viewer),
+            &chart.view_for(viewer),
+            "the spectator's view of {viewer:?} differs from its own"
+        );
         if chart.is_sunken(viewer) {
             assert_sunk_view(chart, viewer);
         } else {
@@ -462,13 +497,21 @@ pub fn actual_positions<C: Chart>(chart: &C) -> Positions {
     ALL_SHIPS.iter().map(|&id| (id, *sv.ship_position.get(id))).collect()
 }
 
-/// Panics if a sunken ship is still reported as afloat.
+/// Panics if a sunken ship is still reported as afloat, or sees anybody: it receives nothing
+/// (**Main 5.6**).
 fn assert_sunk_view<C: Chart>(chart: &C, viewer: ShipId) {
     if let Some(view) = chart.view_for(viewer) {
         assert!(
             matches!(view.ship_status, ShipStatus::Sunk { .. }),
             "sunk ship {viewer:?} has Afloat view_for"
         );
+        for target in ALL_SHIPS {
+            assert_eq!(
+                *view.ship_position.get(target),
+                None,
+                "sunk {viewer:?} must not see {target:?}"
+            );
+        }
     }
 }
 

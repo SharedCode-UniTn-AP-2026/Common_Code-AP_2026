@@ -22,7 +22,8 @@ const ORIGIN: Cell = Cell { q: 0, r: 0 };
 /// Passing guarantees, for each sample [`Params`]: every cell of the hexagon has a terrain; the
 /// radius and the island, cliff and rock counts are the requested ones; the six corners are on the
 /// rim in direction order, and they and their neighbours are clear water; clear water is connected;
-/// islands do not touch each other or a cliff; each island footprint is connected.
+/// islands do not touch each other or a cliff; each island footprint is connected and has one to three
+/// cells.
 ///
 /// # Panics
 ///
@@ -44,6 +45,7 @@ pub fn map<C: Chart>() {
         cliffs_do_not_touch_islands(map, &terrain);
         islands_do_not_touch_each_other(map, &terrain);
         island_footprints_are_connected(&terrain);
+        island_footprints_are_small(&terrain);
     }
 }
 
@@ -210,6 +212,19 @@ fn island_footprints_are_connected(terrain: &[(Cell, Terrain)]) {
             reachable_count(start, &cells),
             cells.len(),
             "island {id:?} footprint is disconnected"
+        );
+    }
+}
+
+/// **Main 2.3** step 3 wants a small footprint, and **Main 10.2** gives its size: one to three cells.
+///
+/// Panics if any island has more than three cells.
+fn island_footprints_are_small(terrain: &[(Cell, Terrain)]) {
+    for (id, cells) in island_footprints(terrain) {
+        assert!(
+            cells.len() <= 3,
+            "island {id:?} has {} cells, at most 3 allowed",
+            cells.len()
         );
     }
 }

@@ -1,7 +1,7 @@
 use super::helpers::{
     ALL_SHIPS, act, actual_positions, adjacent_island, ally, approach, clear_water, generate_with, hold_round, hull,
-    is_moored, is_upwind, moor, owned_clues, play_round, position, sail, sea_with_open_rock, small_sea,
-    universal_true_clue, wait_for_wind,
+    is_moored, is_upwind, moor, owned_clues, play_round, position, sail, sail_to_island, sea_with_open_rock, small_sea,
+    treasure_candidates, universal_true_clue, wait_for_wind,
 };
 use crate::Chart;
 use clues::Clue;
@@ -9,7 +9,7 @@ use geometry::{Cell, Map, Terrain};
 use islandtrait::island::IslandResponse;
 use messages::messages::info_types::{Action, Outcome};
 use shared::{IslandId, Params, Round, ShipId};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use views::{Event, ShipStatus};
 
 /// Ship whose actions, or whose fate, the scenarios below follow.
@@ -37,6 +37,8 @@ const ASKING_ROUNDS: u32 = 30;
 /// - an accepted alliance is mutual, and breaking it frees both ships at once;
 /// - `Moor` moors the ship where it is, `AskClue` never costs it a clue and records the one the
 ///   Island gives, and `Move` casts off;
+/// - a berth is free again once the ship that held it leaves or sinks;
+/// - a repair never lowers a hull nor lifts it over the hull strength, and is reported;
 /// - `Declare` on the Treasure wins the game for the ship that played it.
 ///
 /// Which actions are legal is checked by [`validate`](super::validate()), and the reports of a
@@ -55,6 +57,9 @@ pub fn apply<C: Chart>() {
     bombardment_damages_the_target_until_it_sinks::<C>();
     alliance_is_mutual_until_either_ally_breaks_it::<C>();
     island_visit_moors_answers_and_casts_off::<C>();
+    islands_mend_hulls_up_to_the_hull_strength::<C>();
+    berth_is_freed_by_leaving::<C>();
+    berth_is_freed_by_sinking::<C>();
     declaring_on_the_treasure_wins::<C>();
 }
 
@@ -208,12 +213,19 @@ fn ship_can_follow_another_into_the_cell_it_leaves<C: Chart>() {
 /// leaving are free. **Main 5.6**: a hull that reaches zero on a rock sinks the Ship inside the
 /// `apply` that moved it, and its Clues go to nobody.
 ///
-/// With the hull of 3 of [`small_sea`] the first entry leaves 1 and the second sinks the ship.
-/// Panics if any step costs anything else, if the second entry does not sink the ship at once, or
+/// Runs once with a hull of 3, where the second entry exceeds what is left, and once with a hull of
+/// 10, where two entries empty it exactly. Panics if any step costs anything else, if the second entry does not sink the ship at once, or
 /// if another ship gets its clue.
 fn rock_damages_on_entry_only_and_can_sink<C: Chart>() {
-    let params = small_sea();
-    let (mut chart, rocks) = sea_with_open_rock::<C>();
+    for hull_strength in [3, 10] {
+        rock_damages_a_hull_of::<C>(hull_strength);
+    }
+}
+
+/// One run of [`rock_damages_on_entry_only_and_can_sink`]. Panics as it does.
+fn rock_damages_a_hull_of<C: Chart>(hull_strength: u32) {
+    let params = small_sea().with_hull_strength(hull_strength);
+    let (mut chart, rocks) = sea_with_open_rock::<C>(&params);
     let clear = clear_water(&chart);
     let mut expected = hulls(&chart);
 
@@ -386,6 +398,86 @@ fn ask_for_clues<C: Chart>(chart: &mut C, ship: ShipId) {
     }
 }
 
+/// **Main 4.1**: an Island may mend a Ship but never harm one; **Main 10.5**: a hull never exceeds
+/// hull strength; **Protocol 8.2**: the events are the only record of what happened.
+///
+/// Ship 1 fires on ship 0 once and goes home, then each of the two, one damaged and one sound, moors
+/// at every Island. An Island need not offer repairs, so nothing is asked of one that does not.
+/// Panics if mooring lowers a hull or lifts it over the hull strength, or if a hull rises without a
+/// report to its ship.
+fn islands_mend_hulls_up_to_the_hull_strength<C: Chart>() {
+    let params = small_sea();
+    let (_, mut chart) = generate_with::<C>(&params);
+    let homes = actual_positions(&chart);
+    approach(&mut chart, RIVAL, SHIP);
+    play_round(&mut chart, &[(RIVAL, Action::Bombard { target: SHIP })]);
+    sail(&mut chart, RIVAL, |cell| Some(cell) == homes[&RIVAL]);
+
+    for island in (0..params.island_count).map(IslandId) {
+        for ship in [SHIP, RIVAL] {
+            sail_to_island(&mut chart, ship, island);
+            let before = hull(&chart, ship);
+            let reports = moor(&mut chart, ship, island);
+            let after = hull(&chart, ship);
+
+            assert!(
+                (before..=params.hull_strength).contains(&after),
+                "{island:?} took the hull of {ship:?} from {before} to {after}"
+            );
+            let told = reports
+                .iter()
+                .any(|report| matches!(report.event, Event::Repaired { .. }) && report.to.contains(&ship));
+            assert!(after == before || told, "{ship:?} must be told {island:?} mended it");
+            // A corner is never the only way through, so the other ship can always pass.
+            sail(&mut chart, ship, |cell| Some(cell) == homes[&ship]);
+        }
+    }
+}
+
+/// **Main 5.4**: a Ship that moves is no longer moored, so its berth is free for the next one, and
+/// **Main 4.1**: no Island may turn a Ship away forever.
+///
+/// The six ships moor at each Island and leave, one after the other. Panics if one of them can never
+/// moor. An Island with more than five berths would hide a berth that is not freed.
+fn berth_is_freed_by_leaving<C: Chart>() {
+    let (_, mut chart) = generate_with::<C>(&small_sea());
+    for island in (0..chart.params().island_count).map(IslandId) {
+        for ship in ALL_SHIPS {
+            let home = position(&chart, ship);
+            sail_to_island(&mut chart, ship, island);
+            moor(&mut chart, ship, island);
+            sail(&mut chart, ship, |cell| cell == home);
+        }
+    }
+}
+
+/// **Main 5.6**: a sunk Ship leaves nothing behind, so its berth is free for the next one.
+///
+/// One shot empties a hull here, so that no repair can save the target. At one Island and then, in
+/// a new sea, at the other, five ships moor one after the other, and ship 0 sinks each at its berth
+/// and goes home. Panics if one of them can never moor. An Island with more than four berths would
+/// hide a berth that is not freed.
+fn berth_is_freed_by_sinking<C: Chart>() {
+    let params = small_sea();
+    let params = params.with_bombard_damage(params.hull_strength);
+    let [killer, victims @ ..] = ALL_SHIPS;
+    for island in (0..params.island_count).map(IslandId) {
+        let (_, mut chart) = generate_with::<C>(&params);
+        let home = position(&chart, killer);
+        let clear = clear_water(&chart);
+        for victim in victims {
+            let berth = sail_to_island(&mut chart, victim, island);
+            moor(&mut chart, victim, island);
+            sail(&mut chart, killer, |cell| {
+                clear.contains(&cell) && cell.distance(berth) == 1
+            });
+            play_round(&mut chart, &[(killer, Action::Bombard { target: victim })]);
+            assert!(chart.is_sunken(victim), "one shot must sink {victim:?}");
+            sail(&mut chart, killer, |cell| cell == home);
+        }
+    }
+}
+
 /// **Main 6.6**: a Ship wins by playing `Declare` on the cell that holds the Treasure.
 ///
 /// The Treasure is never revealed, so the ship tries every cell **Main 2.3** step 7 allows, nearest
@@ -412,15 +504,4 @@ fn declaring_on_the_treasure_wins<C: Chart>() {
         }
     }
     panic!("{SHIP:?} declared on every cell that may hold the Treasure and never won");
-}
-
-/// **Main 2.3** step 7: the cells that may hold the Treasure, which are clear water, not adjacent to
-/// land, and neither a corner nor adjacent to one.
-fn treasure_candidates<C: Chart>(chart: &C) -> BTreeSet<Cell> {
-    let map = chart.map();
-    let corners = map.corners();
-    map.clear_cells()
-        .filter(|cell| cell.neighbours().into_iter().all(|next| !map.is_land(next)))
-        .filter(|cell| corners.iter().all(|corner| corner.distance(*cell) > 1))
-        .collect()
 }
