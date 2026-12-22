@@ -1,6 +1,6 @@
 use super::helpers::{
-    ALL_SHIPS, approach, clear_water, generate_with, hold_round, hull, moor, play_round, sail, sea_with_open_rock,
-    small_sea, universal_true_clue, wait_for_wind,
+    ALL_SHIPS, approach, clear_water, generate_with, hold_round, hull, moor, play_round, position, sail,
+    sea_with_open_rock, small_sea, universal_true_clue, wait_for_wind,
 };
 use crate::Chart;
 use clues::Clue;
@@ -120,9 +120,7 @@ fn ranks_by_full_clues_held<C: Chart>() {
     let [killer, victim, _, liar, _, collector] = ALL_SHIPS;
     let params = small_sea();
     let (_, mut chart) = generate_with::<C>(&params);
-    let issued: Vec<Clue> = (0..params.island_count)
-        .map(|id| collect_full_clue(&mut chart, collector, IslandId(id)))
-        .collect();
+    let issued = collect_every_full_clue(&mut chart, collector);
 
     chart.learn(liar, &[universal_true_clue(params.archipelago_radius)]);
     chart.learn(victim, &issued[..1]);
@@ -152,6 +150,21 @@ fn ranks_by_full_clues_held<C: Chart>() {
     });
     expected.sort_by_key(|standing| (Reverse(standing.full_clues), standing.ship));
     assert_eq!(chart.outcome(), Some(Outcome::RoundCap { ranking: expected }));
+}
+
+/// Has `ship` collect the full clue of every Island, in order of [`IslandId`], and return to the cell
+/// it started from.
+///
+/// Meant for a ship on its corner: one left beside an Island may plug the only strait to another
+/// ship, while a corner is never on the only way through, since its three neighbours are clear water
+/// (**Main 2.3**) and touch one another. Panics as [`collect_full_clue`] does.
+fn collect_every_full_clue<C: Chart>(chart: &mut C, ship: ShipId) -> Vec<Clue> {
+    let home = position(chart, ship);
+    let clues = (0..chart.params().island_count)
+        .map(|id| collect_full_clue(chart, ship, IslandId(id)))
+        .collect();
+    sail(chart, ship, |cell| cell == home);
+    clues
 }
 
 /// Has `ship` visit `island` until it holds the clue of the Island at full strength, and returns
