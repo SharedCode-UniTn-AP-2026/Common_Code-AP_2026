@@ -2,14 +2,16 @@
 //!
 //! A helper used by a single test lives in that test's file instead.
 use crate::{Chart, GenError};
+use clues::Clue;
 use geometry::{Cell, Map, Terrain, visible};
 use messages::messages::info_types::Action;
 use messages::messages::info_types::Outcome;
 use rand::RngExt;
-use shared::{Params, Round, Seed, ShipId};
+use shared::{IslandId, Params, Round, Seed, ShipId};
 use std::any::type_name;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use views::{Report, ShipStatus, ShipView, SpectatorView};
+use wind::wind_at;
 
 /// All six valid [`ShipId`] values in corner order (`0..6`).
 pub const ALL_SHIPS: [ShipId; 6] = [ShipId(0), ShipId(1), ShipId(2), ShipId(3), ShipId(4), ShipId(5)];
@@ -67,16 +69,49 @@ pub fn generate_with<C: Chart>(params: &Params) -> (Seed, C) {
     panic!("Chart::generate failed for {MAX_ATTEMPTS} random seeds with params {params:?}");
 }
 
-/// Validates and applies [`Action::Hold`] for every ship.
+/// A small sea where ships meet within a few rounds: two islands, two rocks and no cliff.
+///
+/// The round cap leaves [`sail`] room to wait for the wind before every single step.
+#[must_use]
+pub fn small_sea() -> Params {
+    Params::default()
+        .with_archipelago_radius(6)
+        .with_vision_range(3)
+        .with_island_count(2)
+        .with_cliff_count(0)
+        .with_rock_count(2)
+        .with_round_cap(10_000)
+}
+
+/// Validates `action` for `ship` and applies it right away, as **Protocol 7.2** requires.
 ///
 /// # Panics
 ///
-/// Panics if `Hold` is rejected for any ship.
-pub fn hold_all<C: Chart>(chart: &mut C) {
-    for id in ALL_SHIPS {
-        let hold = chart.validate(id, &Action::Hold).expect("Hold is valid");
-        chart.apply(hold);
+/// Panics if the action is rejected.
+pub fn act<C: Chart>(chart: &mut C, ship: ShipId, action: Action) {
+    let round = chart.round();
+    let valid = chart
+        .validate(ship, &action)
+        .unwrap_or_else(|err| panic!("round {round}: {ship:?} must be able to play {action:?}, got {err:?}"));
+    chart.apply(valid);
+}
+
+/// Plays one whole round and returns its reports: the listed `actions` in order, then `Hold` for
+/// every other ship still afloat, then `advance_round`.
+///
+/// # Panics
+///
+/// Panics if any of those actions is rejected.
+pub fn play_round<C: Chart>(chart: &mut C, actions: &[(ShipId, Action)]) -> Vec<Report> {
+    for &(ship, action) in actions {
+        act(chart, ship, action);
     }
+    for id in ALL_SHIPS {
+        if !chart.is_sunken(id) && actions.iter().all(|&(ship, _)| ship != id) {
+            act(chart, id, Action::Hold);
+        }
+    }
+    chart.advance_round()
 }
 
 /// Plays one round where every ship holds, and returns the resulting reports.
@@ -85,8 +120,243 @@ pub fn hold_all<C: Chart>(chart: &mut C) {
 ///
 /// Panics if `Hold` is rejected for any ship.
 pub fn hold_round<C: Chart>(chart: &mut C) -> Vec<Report> {
-    hold_all(chart);
-    chart.advance_round()
+    play_round(chart, &[])
+}
+
+/// Whether sailing from `from` to its neighbour `to` goes directly into the wind of the current
+/// round, the one course **Main 2.4** shuts.
+#[must_use]
+pub fn is_upwind<C: Chart>(chart: &C, from: Cell, to: Cell) -> bool {
+    to.neighbour(wind_at(chart.weather_seed(), chart.round())) == from
+}
+
+/// Sails `ship` to the nearest cell accepted by `goal` while every other ship holds, and returns
+/// that cell. Returns at once, playing no round, if the ship is already on such a cell.
+///
+/// The route crosses clear, free water only; a rock is entered only if `goal` accepts it. When the
+/// wind shuts the next step the ship holds: the wind takes every direction within sixty rounds
+/// (**Main 2.4**), so the cap of [`small_sea`] is always enough.
+///
+/// # Panics
+///
+/// Panics if no route exists, if the round cap is reached, if the ship is sunk, or if a legal
+/// action is rejected.
+pub fn sail<C: Chart>(chart: &mut C, ship: ShipId, goal: impl Fn(Cell) -> bool) -> Cell {
+    // Counted here, not read from the chart: one that never advances its round must fail, not hang.
+    for _ in 1..chart.params().round_cap {
+        let from = position(chart, ship);
+        if goal(from) {
+            return from;
+        }
+        let next = next_step(chart, from, &goal);
+        let action = if is_upwind(chart, from, next) {
+            Action::Hold
+        } else {
+            Action::Move { to: next }
+        };
+        play_round(chart, &[(ship, action)]);
+    }
+    panic!("{ship:?} did not reach its goal before the round cap");
+}
+
+/// First cell of a shortest route from `from` to a cell accepted by `goal`, preferring one the
+/// wind leaves open.
+///
+/// # Panics
+///
+/// Panics if no route over clear, free water exists.
+fn next_step<C: Chart>(chart: &C, from: Cell, goal: impl Fn(Cell) -> bool) -> Cell {
+    let map = chart.map();
+    let taken: Vec<Cell> = actual_positions(chart).into_values().flatten().collect();
+    let mut frontier: Vec<Cell> = map
+        .water_cells()
+        .filter(|cell| goal(*cell) && !taken.contains(cell))
+        .collect();
+    let mut seen: BTreeSet<Cell> = frontier.iter().copied().collect();
+
+    // Breadth first from the goal: the first layer touching `from` holds every best next step.
+    while !frontier.is_empty() {
+        let mut steps = frontier.iter().copied().filter(|cell| cell.distance(from) == 1);
+        if let Some(first) = steps.next() {
+            return std::iter::once(first)
+                .chain(steps)
+                .find(|&to| !is_upwind(chart, from, to))
+                .unwrap_or(first);
+        }
+        frontier = frontier
+            .iter()
+            .flat_map(|cell| cell.neighbours())
+            .filter(|cell| map.terrain(*cell) == Some(Terrain::Clear) && !taken.contains(cell) && seen.insert(*cell))
+            .collect();
+    }
+    panic!("no route over clear water from {from:?}");
+}
+
+/// Sails `ship` next to `target`, which holds: in sight and within any bombard range.
+///
+/// Meant for a target on its corner, whose neighbours are clear water (**Main 2.3**); elsewhere the
+/// ship may end on a rock.
+///
+/// # Panics
+///
+/// Panics if either ship is sunk, or as [`sail`] does.
+pub fn approach<C: Chart>(chart: &mut C, ship: ShipId, target: ShipId) {
+    let there = position(chart, target);
+    sail(chart, ship, |cell| cell.distance(there) == 1);
+}
+
+/// Plays rounds where every ship holds until the wind leaves open the course from `ship` to its
+/// neighbour `to`.
+///
+/// # Panics
+///
+/// Panics if the wind shuts that course for sixty rounds, which **Main 2.4** forbids, if `ship` is
+/// sunk, or if `Hold` is rejected.
+pub fn wait_for_wind<C: Chart>(chart: &mut C, ship: ShipId, to: Cell) {
+    let from = position(chart, ship);
+    for _ in 0..60 {
+        if !is_upwind(chart, from, to) {
+            return;
+        }
+        hold_round(chart);
+    }
+    panic!("the wind shut the course from {from:?} to {to:?} for sixty rounds");
+}
+
+/// Moors `ship` at `island`, holding for as long as the Island turns it away, and returns the
+/// reports of the round in which it moored.
+///
+/// # Panics
+///
+/// Panics if the Island turns the ship away for half of the round cap: it may do so for a while,
+/// but not forever (**Main 4.1**).
+pub fn moor<C: Chart>(chart: &mut C, ship: ShipId, island: IslandId) -> Vec<Report> {
+    let action = Action::Moor { island };
+    for _ in 0..chart.params().round_cap / 2 {
+        if chart.validate(ship, &action).is_ok() {
+            return play_round(chart, &[(ship, action)]);
+        }
+        hold_round(chart);
+    }
+    panic!("{island:?} turned {ship:?} away for half of the game");
+}
+
+/// Whether `ship` is moored, as its own view tells it.
+///
+/// # Panics
+///
+/// Panics if `ship` has no view or is sunk.
+#[must_use]
+pub fn is_moored<C: Chart>(chart: &C, ship: ShipId) -> bool {
+    match chart.view_for(ship).expect("ship afloat").ship_status {
+        ShipStatus::Afloat { moored, .. } => moored,
+        ShipStatus::Sunk { .. } => panic!("ship must be afloat"),
+    }
+}
+
+/// Every clear water cell of the sea.
+#[must_use]
+pub fn clear_water<C: Chart>(chart: &C) -> BTreeSet<Cell> {
+    chart.map().clear_cells().collect()
+}
+
+/// An Island with land next to `cell`, if there is one.
+#[must_use]
+pub fn adjacent_island<C: Chart>(chart: &C, cell: Cell) -> Option<IslandId> {
+    cell.neighbours()
+        .into_iter()
+        .find_map(|next| match chart.map().terrain(next) {
+            Some(Terrain::Island(island)) => Some(island),
+            _ => None,
+        })
+}
+
+/// A [`small_sea`] with at least one rock that can be entered from clear water, and all such rocks.
+///
+/// **Main 2.3** lets a rock lie anywhere away from the corners, even walled in by land, so a sea
+/// without such a rock is legal and is drawn again.
+///
+/// # Panics
+///
+/// Panics if a hundred seas in a row have none, or if generation keeps failing.
+pub fn sea_with_open_rock<C: Chart>() -> (C, BTreeSet<Cell>) {
+    for _ in 0..100 {
+        let (_, chart) = generate_with::<C>(&small_sea());
+        let clear = clear_water(&chart);
+        let rocks: BTreeSet<Cell> = chart
+            .map()
+            .water_cells()
+            .filter(|cell| !clear.contains(cell) && cell.neighbours().iter().any(|next| clear.contains(next)))
+            .collect();
+        if !rocks.is_empty() {
+            return (chart, rocks);
+        }
+    }
+    panic!("no rock could be entered from clear water in 100 seas");
+}
+
+/// Real position of `ship`.
+///
+/// # Panics
+///
+/// Panics if `ship` is sunk.
+#[must_use]
+pub fn position<C: Chart>(chart: &C, ship: ShipId) -> Cell {
+    actual_positions(chart)[&ship].unwrap_or_else(|| panic!("{ship:?} must be afloat"))
+}
+
+/// Hull left to `ship`, `0` once sunk.
+///
+/// # Panics
+///
+/// Panics if an afloat `ship` has no view.
+#[must_use]
+pub fn hull<C: Chart>(chart: &C, ship: ShipId) -> u32 {
+    if chart.is_sunken(ship) {
+        return 0;
+    }
+    match chart.view_for(ship).expect("afloat ship must have a view").ship_status {
+        ShipStatus::Afloat { hull, .. } => hull,
+        ShipStatus::Sunk { .. } => 0,
+    }
+}
+
+/// Current ally of `ship`, as its own view tells it.
+///
+/// # Panics
+///
+/// Panics if `ship` has no view or is sunk.
+#[must_use]
+pub fn ally<C: Chart>(chart: &C, ship: ShipId) -> Option<ShipId> {
+    match chart.view_for(ship).expect("ship afloat").ship_status {
+        ShipStatus::Afloat { ally, .. } => ally,
+        ShipStatus::Sunk { .. } => panic!("ship must be afloat"),
+    }
+}
+
+/// A clue that holds for every cell of a sea of radius `radius`.
+///
+/// It rules out nothing, so a Chart building tight Clues (**Main 4.1**) never issues it: it is
+/// always a clue no ship was issued.
+#[must_use]
+pub fn universal_true_clue(radius: u32) -> Clue {
+    Clue::Within {
+        centre: Cell { q: 0, r: 0 },
+        radius: radius.saturating_add(1),
+    }
+}
+
+/// Clues currently held by `ship`.
+///
+/// # Panics
+///
+/// Panics if `ship` has no view or is sunk.
+#[must_use]
+pub fn owned_clues<C: Chart>(chart: &C, ship: ShipId) -> BTreeSet<Clue> {
+    match chart.view_for(ship).expect("ship afloat").ship_status {
+        ShipStatus::Afloat { owned_clues, .. } => owned_clues,
+        ShipStatus::Sunk { .. } => panic!("ship must be afloat"),
+    }
 }
 
 /// Everything a [`Chart`] exposes through its API, captured at one moment.

@@ -34,10 +34,10 @@ pub fn all<C: Chart>() {
     is_sunken::<C>();
     spectator_view::<C>();
     view_for::<C>();
-    validate::<C>();
-    apply::<C>();
     round::<C>();
     outcome::<C>();
+    validate::<C>();
+    apply::<C>();
     advance_round::<C>();
     learn::<C>();
 }

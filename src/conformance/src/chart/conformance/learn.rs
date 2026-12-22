@@ -1,10 +1,6 @@
-use super::helpers::{generate_reported, generate_with, hold_round};
+use super::helpers::{generate_reported, generate_with, hold_round, owned_clues, universal_true_clue};
 use crate::Chart;
-use clues::Clue;
-use geometry::Cell;
 use shared::{Params, Round, ShipId};
-use std::collections::BTreeSet;
-use views::ShipStatus;
 
 /// Ship used as the learner in the scenarios below.
 const LEARNER: ShipId = ShipId(2);
@@ -24,29 +20,6 @@ const LEARNER: ShipId = ShipId(2);
 pub fn learn<C: Chart>() {
     records_and_keeps_clues::<C>();
     learned_clues_do_not_change_ranking::<C>();
-}
-
-/// A clue that holds for every cell of a sea of radius `radius`.
-///
-/// It rules out nothing, so a Chart building tight Clues (**Main 4.1**) never issues it: it is
-/// always a clue the learner was not issued.
-fn universal_true_clue(radius: u32) -> Clue {
-    Clue::Within {
-        centre: Cell { q: 0, r: 0 },
-        radius: radius.saturating_add(1),
-    }
-}
-
-/// Clues currently held by `ship`.
-///
-/// # Panics
-///
-/// Panics if `ship` has no view or is sunk.
-fn owned_clues<C: Chart>(chart: &C, ship: ShipId) -> BTreeSet<Clue> {
-    match chart.view_for(ship).expect("ship afloat").ship_status {
-        ShipStatus::Afloat { owned_clues, .. } => owned_clues,
-        ShipStatus::Sunk { .. } => panic!("ship must be afloat"),
-    }
 }
 
 /// Plays `rounds` rounds where every ship holds.
