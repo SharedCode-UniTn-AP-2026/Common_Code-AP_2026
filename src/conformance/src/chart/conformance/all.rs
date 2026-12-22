@@ -35,9 +35,9 @@ pub fn all<C: Chart>() {
     spectator_view::<C>();
     view_for::<C>();
     round::<C>();
-    outcome::<C>();
     validate::<C>();
     apply::<C>();
     advance_round::<C>();
+    outcome::<C>();
     learn::<C>();
 }
