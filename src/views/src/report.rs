@@ -55,6 +55,10 @@ pub enum Event {
         island: IslandId,
         answer: IslandResponse,
     },
+    AllianceProposed {
+        proposer: ShipId,
+        receiver: ShipId,
+    },
     AllianceFormed {
         proposer: ShipId,
         accepter: ShipId,
