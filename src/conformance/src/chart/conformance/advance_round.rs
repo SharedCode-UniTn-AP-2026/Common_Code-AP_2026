@@ -450,7 +450,10 @@ fn assert_recipients_are_concerned<C: Chart>(chart: &C, actions: &[(ShipId, Acti
             );
         }
         match event {
-            Event::Declared { .. } | Event::AllianceFormed { .. } | Event::AllianceBroken { .. } => {
+            Event::Declared { .. }
+            | Event::AllianceFormed { .. }
+            | Event::AllianceBroken { .. }
+            | Event::AllianceProposed { .. } => {
                 let told = told(reports, |other| other == event);
                 for id in ALL_SHIPS {
                     assert!(
