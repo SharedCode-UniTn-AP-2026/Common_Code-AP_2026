@@ -13,6 +13,7 @@ views = { workspace = true }
 clues = { workspace = true }
 islandtrait = { workspace = true }
 messages = { workspace = true }
+wind = { workspace = true }
 thiserror = "2.0.21"
 rand = "0.10.4"
 

@@ -1,11 +1,12 @@
 use super::helpers::{ALL_SHIPS, assert_views_consistent, generate_with};
 use crate::Chart;
-use shared::Params;
+use shared::{Params, ShipId};
 use views::ShipStatus;
 
 /// Checks [`Chart::view_for`] on a fresh chart against **Main 5.1**, **Main 5.2** and **Main 6.2**.
 ///
-/// Passing guarantees that every ship starts afloat with a full hull, not moored, without an ally
+/// Passing guarantees that a ship outside the roster has no view; that, whatever the hull strength,
+/// every ship starts afloat with a full hull, not moored, without an ally
 /// and without clues; that in round 1 each ship sees itself and no rival; and that every view
 /// agrees with the spectator view and shows only what its ship can see.
 ///
@@ -20,9 +21,14 @@ pub fn view_for<C: Chart>() {
     let params = Params::default();
     let (_, chart) = generate_with::<C>(&params);
 
+    assert_eq!(chart.view_for(ShipId(6)), None, "ShipId(6) does not exist");
     ships_start_with_initial_state(&chart, &params);
     ships_see_no_rival_in_round_one(&chart);
     assert_views_consistent(&chart);
+
+    let sturdy = params.with_hull_strength(10);
+    let (_, chart) = generate_with::<C>(&sturdy);
+    ships_start_with_initial_state(&chart, &sturdy);
 }
 
 /// **Main 5.2**: every Ship starts afloat, at full hull, holding no Clues, allied to nobody and

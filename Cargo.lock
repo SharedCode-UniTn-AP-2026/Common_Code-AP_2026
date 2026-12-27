@@ -44,6 +44,7 @@ dependencies = [
  "ap-2026-common-code-messages",
  "ap-2026-common-code-shared",
  "ap-2026-common-code-views",
+ "ap-2026-common-code-wind",
  "rand",
  "thiserror",
 ]
