@@ -126,7 +126,9 @@ impl Bound {
     }
 }
 
-/// internal helper for [`weaken`] that needs to check if `Clue::Nearer` produces `new_b` within `radius`
+/// Checks whether a cell lies within a hexagonal disc centred at the origin.
+///
+/// Used internally to validate cell coordinates against the map radius.
 ///
 /// # Panics
 ///
@@ -148,16 +150,16 @@ fn same_direction(a: Cell, b1: Cell, b2: Cell) -> bool {
     let v2_q = i128::from(b2.q) - i128::from(a.q);
     let v2_r = i128::from(b2.r) - i128::from(a.r);
 
-    // Cross product (prodotto scalare): zero means that the vectors are collinear (parallel).
+    // Cross product (prodotto vettoriale): zero means that the vectors are collinear (parallel).
     let cross_product = v1_q * v2_r - v1_r * v2_q;
 
-    // Dot product (prodotto vettoriale): positive means that the vectors point in the same direction.
+    // Dot product (prodotto scalare): positive means that the vectors point in the same direction.
     let dot_product = v1_q * v2_q + v1_r * v2_r;
 
     cross_product == 0 && dot_product > 0
 }
 
-/// Errors that can occur when weakening a clue.
+/// Errors that can occur when weakening or comparing clues.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DefaultClueError {
@@ -237,6 +239,7 @@ impl Clue {
     /// - [`Clue::Beyond`]: the cell is more than `radius` distance from `centre`.
     /// - [`Clue::HalfPlane`]: the cell's coordinate along `axis` satisfies `bound`.
     /// - [`Clue::Nearer`]: the cell is strictly closer to `a` than to `b`.
+    ///
     /// # Panics
     ///
     /// May panic if a coordinate is close to the limits of `i32`, as
@@ -312,7 +315,8 @@ impl Clue {
     ///
     /// # Panics
     ///
-    /// Panics if [`is_within_radius`] panics
+    /// Panics if the internal radius check panics due to an overflow
+    /// when calculating the distance between cells.
     pub fn weaken(self, map_radius: u32, times: u32) -> Result<Clue, DefaultClueError> {
         match self {
             Clue::Within { centre, radius } => {
@@ -430,19 +434,14 @@ impl Clue {
     /// Returns [`DefaultClueError::DifferentDirections`] if the target cells of two
     /// [`Clue::Nearer`] clues do not lie on the same ray starting from their
     /// common reference cell.
+    ///
+    /// # Panics
+    ///
+    /// Panics if [`Cell::distance`] panics
     pub fn is_weaker_than(self, other: Clue) -> Result<bool, DefaultClueError> {
         match (self, other) {
             //Two within clues
-            (
-                Clue::Within {
-                    centre: c1,
-                    radius: r1,
-                },
-                Clue::Within {
-                    centre: c2,
-                    radius: r2,
-                },
-            ) => {
+            (Clue::Within { centre: c1, radius: r1 }, Clue::Within { centre: c2, radius: r2 }) => {
                 if c1 != c2 {
                     return Err(DefaultClueError::DifferentReferenceCells);
                 }
@@ -450,16 +449,7 @@ impl Clue {
             }
 
             //Two beyond clues
-            (
-                Clue::Beyond {
-                    centre: c1,
-                    radius: r1,
-                },
-                Clue::Beyond {
-                    centre: c2,
-                    radius: r2,
-                },
-            ) => {
+            (Clue::Beyond { centre: c1, radius: r1 }, Clue::Beyond { centre: c2, radius: r2 }) => {
                 if c1 != c2 {
                     return Err(DefaultClueError::DifferentReferenceCells);
                 }
@@ -467,16 +457,7 @@ impl Clue {
             }
 
             //Two halfplane clues
-            (
-                Clue::HalfPlane {
-                    axis: a1,
-                    bound: b1,
-                },
-                Clue::HalfPlane {
-                    axis: a2,
-                    bound: b2,
-                },
-            ) => {
+            (Clue::HalfPlane { axis: a1, bound: b1 }, Clue::HalfPlane { axis: a2, bound: b2 }) => {
                 if a1 != a2 {
                     return Err(DefaultClueError::DifferentAxes);
                 }

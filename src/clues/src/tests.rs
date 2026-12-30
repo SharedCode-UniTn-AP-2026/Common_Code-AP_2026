@@ -16,9 +16,7 @@ fn cell(q: i32, r: i32) -> Cell {
 
 // helper for map generation of arbitrary size and with all clear terrain
 pub fn create_empty_map(radius: u32) -> DefaultMap {
-    let cells = Cell { q: 0, r: 0 }
-        .disc(radius)
-        .map(|cell| (cell, Terrain::Clear));
+    let cells = Cell { q: 0, r: 0 }.disc(radius).map(|cell| (cell, Terrain::Clear));
 
     DefaultMap::try_new(radius, cells).expect("valid radius for clear_map")
 }
@@ -44,17 +42,11 @@ mod common_tests {
 
         let cases = [
             (
-                Clue::Within {
-                    centre: c1,
-                    radius: 3,
-                },
+                Clue::Within { centre: c1, radius: 3 },
                 "The treasure is within 3 units of (1,-2,1) cell",
             ),
             (
-                Clue::Beyond {
-                    centre: c1,
-                    radius: 3,
-                },
+                Clue::Beyond { centre: c1, radius: 3 },
                 "The treasure is beyond 3 units from the (1,-2,1) cell",
             ),
             (
@@ -242,23 +234,29 @@ mod holds_tests {
         let c = cell(3, -1);
 
         // q = 3, r = -1, s = -2
-        assert!(Clue::HalfPlane {
-            axis: Axis::Q,
-            bound: Bound::AtLeast(3),
-        }
-        .holds(c));
+        assert!(
+            Clue::HalfPlane {
+                axis: Axis::Q,
+                bound: Bound::AtLeast(3),
+            }
+            .holds(c)
+        );
 
-        assert!(Clue::HalfPlane {
-            axis: Axis::R,
-            bound: Bound::AtMost(-1),
-        }
-        .holds(c));
+        assert!(
+            Clue::HalfPlane {
+                axis: Axis::R,
+                bound: Bound::AtMost(-1),
+            }
+            .holds(c)
+        );
 
-        assert!(Clue::HalfPlane {
-            axis: Axis::S,
-            bound: Bound::AtLeast(-2),
-        }
-        .holds(c));
+        assert!(
+            Clue::HalfPlane {
+                axis: Axis::S,
+                bound: Bound::AtLeast(-2),
+            }
+            .holds(c)
+        );
     }
 
     #[test]
@@ -376,15 +374,9 @@ mod is_weaker_than_tests {
     fn within_larger_radius_is_weaker() {
         let c = cell(0, 0);
 
-        let weak = Clue::Within {
-            centre: c,
-            radius: 5,
-        };
+        let weak = Clue::Within { centre: c, radius: 5 };
 
-        let strong = Clue::Within {
-            centre: c,
-            radius: 2,
-        };
+        let strong = Clue::Within { centre: c, radius: 2 };
 
         assert_eq!(weak.is_weaker_than(strong), Ok(true));
         assert_eq!(strong.is_weaker_than(weak), Ok(false));
@@ -412,10 +404,7 @@ mod is_weaker_than_tests {
             radius: 3,
         };
 
-        assert_eq!(
-            x.is_weaker_than(y),
-            Err(DefaultClueError::DifferentReferenceCells)
-        );
+        assert_eq!(x.is_weaker_than(y), Err(DefaultClueError::DifferentReferenceCells));
     }
 
     // ---- Beyond ----
@@ -424,15 +413,9 @@ mod is_weaker_than_tests {
     fn beyond_smaller_radius_is_weaker() {
         let c = cell(0, 0);
 
-        let weak = Clue::Beyond {
-            centre: c,
-            radius: 1,
-        };
+        let weak = Clue::Beyond { centre: c, radius: 1 };
 
-        let strong = Clue::Beyond {
-            centre: c,
-            radius: 4,
-        };
+        let strong = Clue::Beyond { centre: c, radius: 4 };
 
         assert_eq!(weak.is_weaker_than(strong), Ok(true));
         assert_eq!(strong.is_weaker_than(weak), Ok(false));
@@ -460,10 +443,7 @@ mod is_weaker_than_tests {
             radius: 3,
         };
 
-        assert_eq!(
-            x.is_weaker_than(y),
-            Err(DefaultClueError::DifferentReferenceCells)
-        );
+        assert_eq!(x.is_weaker_than(y), Err(DefaultClueError::DifferentReferenceCells));
     }
 
     // ---- HalfPlane ----
@@ -537,10 +517,7 @@ mod is_weaker_than_tests {
             bound: Bound::AtMost(1),
         };
 
-        assert_eq!(
-            x.is_weaker_than(y),
-            Err(DefaultClueError::DifferentBoundKinds)
-        );
+        assert_eq!(x.is_weaker_than(y), Err(DefaultClueError::DifferentBoundKinds));
     }
 
     // ---- Nearer ----
@@ -614,10 +591,7 @@ mod is_weaker_than_tests {
             b: cell(3, 0),
         };
 
-        assert_eq!(
-            x.is_weaker_than(y),
-            Err(DefaultClueError::DifferentReferenceCells)
-        );
+        assert_eq!(x.is_weaker_than(y), Err(DefaultClueError::DifferentReferenceCells));
     }
 
     #[test]
@@ -628,10 +602,7 @@ mod is_weaker_than_tests {
 
         let y = Clue::Nearer { a, b: cell(0, 3) };
 
-        assert_eq!(
-            x.is_weaker_than(y),
-            Err(DefaultClueError::DifferentDirections)
-        );
+        assert_eq!(x.is_weaker_than(y), Err(DefaultClueError::DifferentDirections));
     }
 
     #[test]
@@ -642,10 +613,7 @@ mod is_weaker_than_tests {
 
         let y = Clue::Nearer { a, b: cell(-3, 0) };
 
-        assert_eq!(
-            x.is_weaker_than(y),
-            Err(DefaultClueError::DifferentDirections)
-        );
+        assert_eq!(x.is_weaker_than(y), Err(DefaultClueError::DifferentDirections));
     }
 
     #[test]
@@ -718,10 +686,7 @@ mod is_weaker_than_tests {
         ];
 
         for (first, second) in cases {
-            assert_eq!(
-                first.is_weaker_than(second),
-                Err(DefaultClueError::DifferentKinds)
-            );
+            assert_eq!(first.is_weaker_than(second), Err(DefaultClueError::DifferentKinds));
         }
     }
 }
@@ -1159,10 +1124,7 @@ mod weaken_tests {
 
         // Both input cells are valid for the supplied radius.
         // The generated q coordinate exceeds i32::MAX.
-        assert_eq!(
-            clue.weaken(u32::MAX, 20),
-            Err(DefaultClueError::CoordinateOverflow)
-        );
+        assert_eq!(clue.weaken(u32::MAX, 20), Err(DefaultClueError::CoordinateOverflow));
     }
 
     #[test]
