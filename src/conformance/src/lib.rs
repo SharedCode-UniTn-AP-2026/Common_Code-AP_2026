@@ -6,5 +6,6 @@
 #![deny(missing_docs)]
 
 mod chart;
+pub mod island;
 
 pub use chart::*;
