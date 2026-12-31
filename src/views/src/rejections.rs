@@ -73,8 +73,8 @@ pub enum Rejection {
     /// The island refused the ship's request (whether to `Moor` or `AskClue`).
     IslandRefused,
     /// The ship's message was refused (see [`MailRefused`] for the possible causes).
-    MailRefused,
+    MailRefused(MailRefused),
     /// The ship's action failed round synchronization
     /// (see [`RoundError`] for the possible causes).
-    RoundError,
+    RoundError(RoundError),
 }

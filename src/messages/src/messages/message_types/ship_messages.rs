@@ -1,13 +1,14 @@
 use std::fmt;
 
-use geometry::Map;
-use logging::{Fields, Loggable};
-use shared::{Params, Round, Seed, ShipId, TurnToken};
-use views::{Event, MailRefused, Rejection, ShipView};
-
 use crate::messages::info_types::{
     Action, Delivered, EndReason, Letter, MAX_CHARACTERS, MAX_CLUES, MAX_LETTERS, Outcome,
 };
+use geometry::Map;
+use logging::{Fields, Loggable};
+use shared::{Params, Round, Seed, ShipId, TurnToken};
+use views::MailRefused::{TooMuchCharacters, TooMuchClues, TooMuchMessages};
+use views::RoundError::{StaleToken, WrongRound};
+use views::{Event, MailRefused, Rejection, ShipView};
 
 /// # Ship-to-Admiralty messages
 ///
@@ -293,7 +294,10 @@ fn rejection_name(rejection: Rejection) -> &'static str {
         Rejection::NoBerth => "NoBerth",
         Rejection::NoSuchProposal => "NoSuchProposal",
         Rejection::IslandRefused => "IslandRefused",
-        Rejection::MailRefused => "MailRefused",
-        Rejection::RoundError => "RoundError",
+        Rejection::MailRefused(TooMuchCharacters) => "MailRefused: TooMuchCharacters",
+        Rejection::MailRefused(TooMuchClues) => "MailRefused: TooMuchClues",
+        Rejection::MailRefused(TooMuchMessages) => "MailRefused: TooMuchMessages",
+        Rejection::RoundError(WrongRound { .. }) => "RoundError: WrongRound",
+        Rejection::RoundError(StaleToken) => "RoundError: StaleToken",
     }
 }

@@ -5,6 +5,8 @@
 mod common;
 
 use crate::common::{assert_clone, assert_copy, assert_debug, assert_eq_trait};
+use ap_2026_common_code_views::MailRefused::*;
+use ap_2026_common_code_views::RoundError::*;
 use ap_2026_common_code_views::{MailRefused, Rejection, RoundError};
 use shared::ShipId;
 use std::collections::BTreeSet;
@@ -26,23 +28,26 @@ fn rejection_name(variant: Rejection) -> &'static str {
         Rejection::NoBerth => "NoBerth",
         Rejection::NoSuchProposal => "NoSuchProposal",
         Rejection::IslandRefused => "IslandRefused",
-        Rejection::MailRefused => "MailRefused",
-        Rejection::RoundError => "RoundError",
+        Rejection::MailRefused(TooMuchCharacters) => "MailRefused: TooMuchCharacters",
+        Rejection::MailRefused(TooMuchClues) => "MailRefused: TooMuchClues",
+        Rejection::MailRefused(TooMuchMessages) => "MailRefused: TooMuchMessages",
+        Rejection::RoundError(WrongRound { .. }) => "RoundError: WrongRound",
+        Rejection::RoundError(StaleToken) => "RoundError: StaleToken",
     }
 }
 
 fn mail_refused_name(variant: MailRefused) -> &'static str {
     match variant {
-        MailRefused::TooMuchCharacters => "TooMuchCharacters",
-        MailRefused::TooMuchClues => "TooMuchClues",
-        MailRefused::TooMuchMessages => "TooMuchMessages",
+        TooMuchCharacters => "TooMuchCharacters",
+        TooMuchClues => "TooMuchClues",
+        TooMuchMessages => "TooMuchMessages",
     }
 }
 
 fn round_error_name(variant: RoundError) -> &'static str {
     match variant {
-        RoundError::WrongRound { .. } => "WrongRound",
-        RoundError::StaleToken => "StaleToken",
+        WrongRound { .. } => "WrongRound",
+        StaleToken => "StaleToken",
     }
 }
 
@@ -64,8 +69,11 @@ fn every_rejection_variant_is_covered_and_distinct() {
         Rejection::NoBerth,
         Rejection::NoSuchProposal,
         Rejection::IslandRefused,
-        Rejection::MailRefused,
-        Rejection::RoundError,
+        Rejection::MailRefused(TooMuchCharacters),
+        Rejection::MailRefused(TooMuchClues),
+        Rejection::MailRefused(TooMuchMessages),
+        Rejection::RoundError(WrongRound { open: 1 }),
+        Rejection::RoundError(StaleToken),
     ];
     let names: BTreeSet<_> = variants.iter().copied().map(rejection_name).collect();
 
@@ -75,11 +83,7 @@ fn every_rejection_variant_is_covered_and_distinct() {
 // This is needed to check if new MailRefused variants that are not explicitly handled in the tests are added
 #[test]
 fn every_mail_refused_variant_is_covered_and_distinct() {
-    let variants = [
-        MailRefused::TooMuchCharacters,
-        MailRefused::TooMuchClues,
-        MailRefused::TooMuchMessages,
-    ];
+    let variants = [TooMuchCharacters, TooMuchClues, TooMuchMessages];
     let names: BTreeSet<_> = variants.iter().copied().map(mail_refused_name).collect();
 
     assert_eq!(names.len(), variants.len());
@@ -88,7 +92,7 @@ fn every_mail_refused_variant_is_covered_and_distinct() {
 // This is needed to check if new RoundError variants that are not explicitly handled in the tests are added
 #[test]
 fn every_round_error_variant_is_covered_and_distinct() {
-    let variants = [RoundError::StaleToken, RoundError::WrongRound { open: 1 }];
+    let variants = [StaleToken, WrongRound { open: 1 }];
     let names: BTreeSet<_> = variants.iter().copied().map(round_error_name).collect();
 
     assert_eq!(names.len(), variants.len());
@@ -96,11 +100,7 @@ fn every_round_error_variant_is_covered_and_distinct() {
 
 #[test]
 fn mail_refused_variants_are_distinct_and_copy() {
-    let variants = [
-        MailRefused::TooMuchCharacters,
-        MailRefused::TooMuchClues,
-        MailRefused::TooMuchMessages,
-    ];
+    let variants = [TooMuchCharacters, TooMuchClues, TooMuchMessages];
 
     for (i, &a) in variants.iter().enumerate() {
         // Copying `a` must leave the original value usable and equal to the copy.
@@ -119,15 +119,15 @@ fn mail_refused_variants_are_distinct_and_copy() {
 
 #[test]
 fn round_error_compares_variants_and_open_round_field() {
-    let wrong_r1 = RoundError::WrongRound { open: 1 };
+    let wrong_r1 = WrongRound { open: 1 };
     let wrong_r1_copy = wrong_r1; // Verifies `Copy` semantics
-    let wrong_r2 = RoundError::WrongRound { open: 2 };
-    let stale = RoundError::StaleToken;
+    let wrong_r2 = WrongRound { open: 2 };
+    let stale = StaleToken;
 
     assert_eq!(wrong_r1, wrong_r1_copy);
     assert_ne!(wrong_r1, wrong_r2);
     assert_ne!(wrong_r1, stale);
-    assert_eq!(stale, RoundError::StaleToken);
+    assert_eq!(stale, StaleToken);
     assert_debug::<RoundError>();
 }
 
