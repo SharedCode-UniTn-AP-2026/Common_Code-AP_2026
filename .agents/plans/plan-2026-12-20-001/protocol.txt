@@ -1,0 +1,1396 @@
+                    Advanced Programming Course Project
+
+                                 The shared code: types, geometry and messages
+
+                                                      A.Y. 2026/2027
+
+This document specifies everything two components must agree on: the shared types, the shared geometry, the
+interface the Chart exposes to the Admiralty, and the messages that pass over the channels. If a definition has to
+be identical in code written by two different groups, it is here.
+
+It does not specify the game's rules, which are the Main document's, nor how values travel: they travel over channels,
+in one process, as described there. There is no network here, no wire format and no serialisation. Every message
+in this document is an ordinary owned Rust value moved from one thread to another, and every function is called
+directly.
+
+This document is the Working Group (WG)'s responsibility, with the geometry and the conformance suite
+written by contractors. What follows is a starting point: it is incomplete in places, it is marked where it is, and it is
+the Working Group (WG)'s job to finish it, agree it, and freeze it. Where a type is given as a sketch rather than a
+definition, that is an invitation.
+
+Read this before you read anything else
+
+This document contains deliberate bugs, contradictions and omissions. Finding them and fixing them
+is part of the project.
+
+Some of what follows is wrong. A type is declared with derives it cannot have; a message carries a field that contradicts
+a rule stated three pages later; a function is used before it is defined; two sections give different answers to the same
+question; something the Main document requires has no message able to express it. The number of defects is not
+published and neither is their location.
+
+Do not confuse them with the gaps. The gaps are marked -- ?? lists what the Working Group (WG) is expected
+to decide, and a type given as a sketch says so. The defects are not marked, because a defect you are told about
+is not one you have learned to find. An open item is work the document knows it is missing. A defect is the document
+being confident and wrong, which is the dangerous kind and the kind you will meet again.
+
+The Main document is authoritative. Where this document disagrees with it, this document is wrong, and the
+fix is to change this one. Where this document disagrees with itself, the Working Group (WG) must decide which
+half to keep, write down the decision, and make the rest follow. Where it is silent on something the Main document
+requires, the Working Group (WG) must add it.
+
+This is not a trick played on you for its own sake. A protocol written by a committee and handed to twenty groups
+always arrives in this condition -- the difference is that in industry nobody tells you in advance, and the defects
+surface in the week of integration. You are being given the same problem with a deadline you can see and a document
+you are allowed to change.
+
+Three consequences for how you work:
+
+     Read it adversarially, before you write code against it. Check every listing against the compiler. Check
+       every claim against the Main document. Check every "exactly n things" by counting them. The cheapest defect
+       to fix is the one found by reading.
+
+     Report what you find to the Working Group (WG), not just to your own group. A defect you quietly
+       work around in your own crate becomes a divergence between your component and everybody else's, and it will
+       be discovered at the fair by an audience. Working around a defect in silence is the one response that makes
+       things worse.
+
+     Fix it in this document, and commit the fix. The Working Group (WG) owns this file. A correction
+       agreed in a meeting and not written down has not been made, and the next group to read the old sentence will
+
+                                                                            1
+       implement it.
+
+When the Working Group (WG) believes it has them all, it should say so and freeze the document. It will be wrong
+-- some will have survived -- and that is also what this exercise is about.
+
+Contents
+
+1 Shape of the system           4
+
+1.1 Four message sets . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+
+2 Geometry                      5
+
+2.1 Coordinates . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+
+2.2 Directions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+
+2.3 Distance and ranges . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 5
+
+2.4 The map . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+
+2.5 The small types . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+
+2.6 Params . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 7
+
+3 Line of sight                 8
+
+3.1 The contract . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+
+3.2 Drawing the line . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+
+3.3 Test vectors . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+
+4 Weather                       10
+
+5 Starting a game               11
+
+5.1 There is no handshake . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+
+5.2 Welcome . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 11
+
+6 Clues                         12
+
+6.1 The type . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+
+6.2 Why it looks like this . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+
+6.3 What a Ship does with them . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+
+7 Rounds                        14
+
+7.1 The exchange . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14
+
+7.2 The order of business . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15
+
+7.3 Two modes, one Ship . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+
+7.4 Conflicts . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+
+8 The Chart's interface         18
+
+8.1 Why validate and apply are two functions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+
+8.2 What the Admiralty may rely on . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 20
+
+9 Messages between Ships        21
+
+9.1 How they travel . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+
+9.2 Why it is relayed and not direct . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+
+9.3 The two rules . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+
+9.4 What this is for . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+
+10 The Cartographer             23
+
+10.1 Watching . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+
+10.2 Controlling . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+
+11 Errors and hostile input     24
+
+11.1 Rejections . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 24
+
+11.2 Hostile input . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 24
+
+12 Logging                      25
+
+12.1 Levels . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+
+12.2 Event fields and targets . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+
+12.3 Round and game summaries . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+
+                             2
+12.4 Game record . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+
+13 WG choices     26
+
+13.1 Channel library . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 26
+
+13.2 Conflict order . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 26
+
+13.3 Deadlines . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 26
+
+13.4 Channel capacity . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 26
+
+13.5 Islands . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 26
+
+13.6 ShipView & SpectatorView . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 28
+
+               3
+1 Shape of the system
+
+There are three kinds of participant, and only two of them speak:
+The Admiralty The referee. It manages the rounds, asks the Chart to validate and apply actions, and relays
+
+       messages between Ships. It knows no rules of its own.
+A Ship There are six of them, one on each corner of the sea (see the Main document).
+The Cartographer privileged participant that sees everything and may control the game.
+Everything said bedtweem Ships passes to the Admiralty. more info at Section 9.
+
+1.1 Four message sets
+
+There are four enumerations:
+
+ShipToAdmiralty                  AdmiraltyToShip
+
+CartographerToAdmiralty AdmiraltyToCartographer
+
+The split is deliberate and is a design requirement. The complete state of the game exists only in AdmiraltyToCartographer.
+Because a Ship cannot receive a value of that type.
+
+                              4
+2 Geometry
+
+Hex geometry comes from a single shared library, written once and linked by every component. Do not write your
+own: if a Ship computes distances or visibility differently from the Chart, the two will disagree.
+
+2.1 Coordinates
+
+Cells use axial coordinates (q, r), pointy-top layout. A third coordinate s = -q - r is implied, so (q, r, s) always sums
+to zero.
+
+#[derive(Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub struct Cell {
+
+   pub q: i32,
+   pub r: i32
+}
+
+impl Cell {                                                   Cell>;
+      pub fn s(self) -> i32 { -self.q - self.r }              Cell>;
+      pub fn neighbour(self, direction: Direction) -> Cell;
+      pub fn distance (self, other: Cell) -> u32;
+      pub fn neighbours(self) -> [Cell; 6];
+      pub fn disc(self, radius: u32) -> impl Iterator<Item =
+      pub fn ring(self, radius: u32) -> impl Iterator<Item =
+
+}
+
+Cell derives Ord on purpose: several rules iterate over cells in a fixed order, and an unordered traversal would make
+the game non-reproducible.
+
+2.2 Directions
+
+There are exactly six directions and no diagonals.
+
+                                   Direction        Number  Offset (q, r)
+
+                                   East                  0        (+1, 0)
+                                   North-east            1       (+1, -1)
+                                   North-west            2        (0, -1)
+                                   West                  3        (-1, 0)
+                                   South-west            4       (-1, +1)
+                                   South-east            5        (0, +1)
+
+#[derive(Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub enum Direction { East, NorthEast, NorthWest, West, SouthWest, SouthEast }
+
+impl Direction {
+      pub fn offset(self) -> (i32, i32);
+      /// 0 for the same direction, 3 for the opposite one.
+      pub fn relative_angle(self, other: Direction) -> u8;
+
+}
+
+Turning is addition modulo six. The relative angle between two directions is their difference modulo six, folded into
+the range 0-3 (0 = same direction, 3 = opposite). The wind rule is expressed in it. (section 4).
+
+The numbering also defines starting positions: Ship i starts on corner i, which is the cell at distance archipelago radius
+along direction i.
+
+2.3 Distance and ranges
+
+The distance between two cells is
+
+                                   dist(a, b) = 2 |aq-bq|+|ar-br|+|as-bs|
+
+                                                    5
+It is never negative, so Cell::distance returns u32 and compares directly against vision range, bombard range
+and a Clue's radius without a cast.
+
+The library provides functions for cell neighbours, all cells within a given distance (a disc), all cells at an exact distance
+(a ring), and the line between two cells. (section 3, Line of sight).
+
+2.4 The map
+
+The Archipelago is the hexagonal disc of radius archipelago radius around the origin. Cells outside it do not
+exist. Every cell inside is one of four kinds:
+
+#[derive(Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord,  Debug)]
+pub enum Terrain {
+
+      /// Open water.
+      Clear,
+      /// Water, but foul. Entering costs half a full hull.
+      Rock,
+      /// Land, and part of an Island's footprint.
+      Island(IslandId),
+      /// Land, but not part of an Island's footprint.
+      Cliff
+}
+
+/// The terrain of every cell, and nothing else. Public and fixed for the game.
+pub trait Map {
+
+      fn radius(&self) -> u32;
+      fn contains(&self, cell: Cell) -> bool;
+      fn terrain(&self, cell: Cell) -> Option<Terrain>;
+      fn is_land(&self, cell: Cell) -> bool;
+      fn is_water(&self, cell: Cell) -> bool;
+      /// The six corners, in direction order (counter-clockwise, East is the first). Ship i starts on corne
+      fn corners(&self) -> [Cell; 6];
+      /// Every cell in the sea, in a fixed order. Clear water and rocks.
+      fn water_cells(&self) -> impl Iterator<Item = Cell> + '_;
+      /// Water that is not a rock.
+      fn clear_cells(&self) -> impl Iterator<Item = Cell> + '_;
+}
+
+The implementors of the Map trait need to guarantee that all the methods that return an Iterator have a deter-
+ministic iteration order (see the Main document on determinism).
+
+Land (Island, Cliff) cannot be entered and blocks sight; water (Clear, Rock) can be entered and does not. A rock
+differs from clear water only in the cost of entering it.
+
+2.5 The small types
+
+Defines basic shared types that derive Ord for deterministic sorted traversal:
+#[derive(Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub struct ShipId(pub u8);
+
+#[derive(Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub struct IslandId(pub u8);
+
+/// Rounds are numbered from 1.
+pub type Round = u32;
+
+/// Reproducible randomness. Never the clock, never thread-local.
+pub type Seed = u64;
+
+/// Issued in RoundOpen, consumed by Submit. Not Clone/Copy.
+/// A new value for every Ship and every round, drawn so that no Ship can guess it.
+
+             6
+#[derive(PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub struct TurnToken(pub u64);
+
+2.6 Params
+
+All the numeric rules travel in one struct, given to the Chart at generation and to each Ship in Welcome.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug)]
+pub struct Params {
+
+      pub archipelago_radius: u32,
+      pub island_count: u8,
+      pub cliff_count: u16,
+      pub rock_count: u16,
+      pub vision_range: u32,
+      pub bombard_range: u32,
+      pub hull_strength: u32,
+      pub round_cap: Round,
+      pub round_deadline_ms: u32,
+}
+The number of Ships (always six) and the rock damage (half of hull strength, rounded up) are derived, not
+configured. Being #[non exhaustive], Params cannot be built with a literal outside the crate, so we must export a
+Default and a builder or with methods (otherwise nobody can call generate).
+archipelago radius must not exceed i32::MAX / 2, a consequence of the i32 coordinates of Cell: generate rejects
+a larger value with GenError.
+
+                                                                            7
+3 Line of sight
+
+3.1 The contract
+
+pub fn visible(map: &Map, from: Cell, to: Cell, vision_range: u32) -> bool;
+
+A cell is visible from another when both hold:
+
+     dist(from, to)  vision range;
+
+     no land cell lies strictly between them along the line joining them.
+
+Endpoints are excluded from the obstruction test: a Ship can always see the Island it is moored at, and an Island
+does not hide itself. Both kinds of land (Island footprints and cliffs) block sight identically, whereas a rock is water
+and never blocks sight, leaving a Ship on it in plain view. The range limit is as important as obstruction: without it,
+a Ship in open water would see the entire Archipelago, eliminating fog of war and any reason to trade or lie.
+
+3.2 Drawing the line
+
+To avoid divergent implementations on a hex grid, the line-of-sight rule is fixed as follows. Interpolate from from
+to to in cube coordinates, taking dist(from, to) + 1 equally spaced planar samples. For each sample point, take its
+candidates: all cells whose centres are nearest to it (one cell inside a hex, two on an edge boundary, or three on a
+vertex; keep all of them rather than choosing one).
+
+A sample is blocked when every one of its candidates is land. The line is obstructed when any interior sample is
+                                                                     blocked.
+
+For example, a Ship at (0, 0) looking towards (2, -1) (cube coordinates (0, 0, 0) and (2, -1, -1), distance 2) produces
+three samples at t = 0, t = 0.5 and t = 1. The endpoints (t = 0, 1) are not tested. The interior sample (1, -0.5, -0.5)
+lies on the edge between (1, -1) and (1, 0), so both are candidates:
+
+Cell (1, -1)  Cell (1, 0)  Can the two Ships see each other?
+
+land          water        yes
+water         land         yes
+land          land         no
+water         water        yes
+
+One Island cell on that edge does not block the view; two do.
+
+visible tests a single straight, fixed line and never searches for a clear route: an unambiguous single land cell squarely
+on the line blocks sight, even if a Ship could sail around that Island in a few rounds. Because sight is blocked only
+when land blocks every candidate at a sample, three properties follow directly:
+
+There is no tie-break to agree on. Keeping all nearest cells avoids epsilon offsets or rounding conventions that
+independent implementations might apply differently.
+
+Symmetry comes free. visible(a, b) = visible(b, a) holds by construction, as reversing the line yields the same
+samples and candidate sets in reverse order.
+
+Grazing settles itself. A line passing exactly between two land cells is blocked; one between land and water is not.
+
+Consequently, vision is slightly generous: two Islands meeting only at a shared corner do not seal the gap between
+them. This errs on the safe side: a Ship that mistakenly believes itself exposed only sails more carefully, whereas one
+that mistakenly believes itself hidden loses to an unseen rule. Visibility is strictly boolean, with no partial visibility
+or degrees of concealment.
+
+3.3 Test vectors
+
+Because visible determines both what a Ship is told and whether it may fire, the Working Group (WG) must pin
+down its definition by publishing a file of test vectors (small maps with cell pairs and expected answers), included
+in the conformance suite (Organisation document). Both the shared library and any Ship computing visibility for
+its own planning must pass them.
+
+                           8
+The vectors must cover edge cases: lines passing exactly between two cells (two land cells, or one land and one water),
+lines grazing corners, pairs at the exact range limit and at range limit plus one, a Ship adjacent to an Island on each
+of the six sides, and a Ship entirely surrounded by land.
+
+                                                                            9
+4 Weather
+
+The wind is stateless, determined purely by a function of the seed and round number:
+pub fn wind_at(weather_seed: Seed, round: Round) -> Direction;
+This allows a Ship to compute future rounds directly with no accumulated state to drift. The returned Direction
+indicates where the wind blows towards, shutting the course whose relative angle to it is 3 (opposite to the wind).
+Across consecutive rounds, the wind turns by at most one step--never reversing--and covers all six values every sixty
+rounds. To prevent a Ship from re-running generate to uncover the Treasure's cell, only the weather seed is shared,
+derived independently from the game seed.
+
+                                                                            10
+5 Starting a game
+
+5.1 There is no handshake
+
+Because all components are compiled into a single binary, there is no dial-in or negotiation: version mismatches are
+compile errors, with no codec to agree on and no session to resume.
+A harness sets up the game by building the Chart, creating one pair of channel endpoints per Ship, and spawning
+one thread for each. Each Ship receives only its two endpoints and cannot acquire any others or connect to anything
+else. All players are present before round one, with no mid-game joining or reconnecting: a Ship whose thread dies
+holds position for the rest of the game (section 11, Errors and hostile input).
+
+5.2 Welcome
+
+The first message a Ship receives is always Welcome, delivered before the first RoundOpen as a variant of AdmiraltyToShip
+carrying the following struct:
+pub struct Welcome {
+
+      pub ship: ShipId,
+      pub roster: Vec<ShipId>
+      /// Every numeric rule of this game.
+      pub params: Params,
+      /// The terrain of every cell. Public, and fixed for the whole game.
+      pub map: Map,
+      /// Seeds the wind. NOT the seed the world was generated from.
+      pub weather_seed: Seed,
+}
+
+Five key rules govern Welcome:
+params is delivered, not assumed. A Ship must not hardcode sea size, hull strength, or the number of Islands
+(and therefore Clues), otherwise it will fail at the fair when run against a differently configured Chart.
+The map is public. A Ship needs the geography to plan routes and to enumerate the water cells a Clue could
+describe (section 6, Clues). Only the other Ships' positions and the Treasure's cell are hidden.
+The weather seed is not the world seed. It allows a Ship to compute the wind for any round and plan routes
+ahead, without revealing the seed used to generate the Archipelago (which would let a Ship re-run generation and
+locate the Treasure). The Chart must derive two independent streams from the game seed and only expose the
+weather seed.
+The roster is complete and public. Who is playing is known to everyone from the start, whereas Welcome carries
+no position.
+There is no mode field, and there must not be one. As required by the Main document, no message to a Ship
+may reveal the scheduling mode, preventing competitors from branching on it to gain an advantage in Sequential mode
+over Simultaneous. Only the Cartographer is told the mode (section 10), which is guaranteed not to reach any
+Ship thanks to the four separate message sets (section 1.1).
+
+                                                                            11
+6 Clues
+
+A Clue is a predicate applied to cells. A Clue received from an Island is always true with respect to the Treasure's
+position; a Clue obtained from another Ship, however, is not necessarily true.
+
+6.1 The type
+
+#[non_exhaustive]                                       Ord,  Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd,
+pub enum Clue {
+
+      Within { centre: Cell, radius: u32 },
+      Beyond { centre: Cell, radius: u32 },
+      HalfPlane { axis: Axis, bound: Bound },
+      Nearer { a: Cell, b: Cell },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub enum Axis { Q, R, S }
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+pub enum Bound { AtLeast(i32), AtMost(i32) }
+
+#[derive(Debug, Clone, Copy,  PartialEq,  Eq)]
+pub enum WeakenError {
+
+      CoordinateOverflow,
+      OutsideMap,
+      TimesTooLow,
+      SameCoordinates,
+}
+
+impl Clue {
+      pub fn holds(self, cell: Cell) -> bool {
+            match self {
+                   Clue::Within { centre, radius } => cell.distance(centre) <= radius,
+                   Clue::Beyond { centre, radius } => cell.distance(centre) > radius,
+                   Clue::HalfPlane { axis, bound } => {
+                         let v = match axis {
+                               Axis::Q => cell.q,
+                               Axis::R => cell.r,
+                               Axis::S => cell.s(),
+                         };
+                         match bound {
+                               Bound::AtLeast(k) => v >= k,
+                               Bound::AtMost(k) => v <= k,
+                         }
+                   }
+                   Clue::Nearer { a, b } => cell.distance(a) < cell.distance(b),
+            }
+      }
+
+pub fn weaken(self, map_radius: u32, times: u32) -> Result<Clue, WeakenError>;
+
+      pub fn is_weaker_than(self, other: Clue) -> Result<bool, String>;
+}
+
+6.2 Why it looks like this
+
+The Clue enum provides Within and Beyond to bound a disc and its complement (forming an annulus when combined),
+HalfPlane to split the map along one of the three hex axes, and Nearer to trace a perpendicular bisector. Recursion
+is disallowed as it would add unnecessary allocation and evaluation overhead: there is no Not(Box<Clue>) because
+negation is already intrinsic to the flat variants (Beyond complements Within, and Bound is bidirectional).
+
+                                                12
+holds requires only the cell: it is a pure, total, and panic-free function comparing only integers without consulting
+the map (a &Map parameter will be added by the Working Group (WG) only if a topology-dependent variant like "not
+adjacent to land" is ever introduced).
+weaken relaxes a Clue while preserving its variant: intended mainly for Islands, it loosens the constraint using
+a map radius and scaling parameter, returning a WeakenError enum so the caller can adjust its parameters on failure.
+is weaker than checks whether a Clue is strictly weaker than another: intended for Ships tracking whether
+a new Clue from an Island is less informative than a previous one. It tests clues that that share the same variant
+and base, returning an error if they are incomparable.
+Both weaken and is weaker than are implemented by the clues contractors, for implementation details, refer to the
+clues crate.
+Nearer names cells, not Islands: Islands sit on cells that everybody knows, so Cell is strictly more general and
+saves a lookup. An Island can still announce the Clue as "closer to the northern Island than to the southern one",
+as that is mere presentation and the Island's own business.
+Derives and attributes: Ord and Hash enforce a deterministic iteration order, while Copy avoids ownership overhead
+for a four-word type. Moreover, the variant is part of the Clue, not an implementation detail: when an Island weakens
+a Clue, it returns the same variant it was given (a weakened Nearer is still a Nearer) by moving a single field, so
+Clue needs no separate notion of strength.
+#[non exhaustive] pushes Ships to evaluate a Clue via holds rather than pattern-matching on its variants: a
+match expression requires a fallback arm, whereas calling holds continues to work unchanged even if a fifth variant
+is introduced.
+
+6.3 What a Ship does with them
+
+let candidates: Vec<Cell> = map
+      .water_cells()
+      .filter(|&c| clues.iter().all(|clue| clue.holds(c)))
+      .collect();
+
+Because geography is public (cell types -- clear water, rock, Island footprint, cliff -- are sent with Welcome and never
+change, leaving only rival positions and the Treasure hidden), a Ship can optimize this baseline to plan a route:
+the Treasure never spawns on rocks or adjacent to land, so iterating over clear cells and discarding land-adjacent
+cells prunes the search space before evaluating any Clue. Moreover, strict conjunction (all) is just a baseline, as a
+single false Clue from a rival will empty candidates.
+
+                                                                            13
+7 Rounds
+
+The amount of rounds that could be played is given by the round cap inside Params. The first played round is 1, and
+the last played round will be round cap, unless the game ends prematurely for any reason.
+
+7.1 The exchange
+
+Each round is one exchange with each Ship still afloat:
+
+/// Admiralty -> Ship. The round is open;    answer before the deadline.    synchronised.
+AdmiraltyToShip::RoundOpen {                 absolute time: clocks are not
+
+      round: Round,
+      /// Milliseconds from receipt, not an
+      deadline_ms: u32,
+      view: ShipView,
+      token: TurnToken,
+}
+
+/// Ship -> Admiralty. Exactly one action, plus anything to say.
+ShipToAdmiralty::Submit {
+
+      round: Round,
+      token: TurnToken,
+      action: Action,
+      outbox: Vec<Letter>,
+}
+
+/// Admiralty -> Ship, after the round is resolved.
+AdmiraltyToShip::RoundResult {
+
+      round: Round,
+      events: Vec<Event>,
+      inbox: Vec<Delivered>,
+      /// Why this round's submission was refused (the Ship plays "Hold" by default if the action was reject
+      rejected: Option<Rejection>,
+}
+
+/// Admiralty -> Ship. The last message a Ship ever receives.
+AdmiraltyToShip::GameOver {
+
+      round: Round,
+      reason: EndReason,
+      /// What this Ship is told about the result. A Ship still playing when the
+      /// game ends is told everything; one that sank in round twelve cannot be,
+      /// because there was nothing to tell yet.
+      outcome: Option<Outcome>,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum EndReason {
+
+      /// This Ship sank. It is out; the game continues without it.
+      Sunk,
+      /// Somebody declared the Treasure correctly.
+      Declared,
+      /// The round limit was reached.
+      RoundCap,
+}
+
+There is no variant for "everybody sank", and adding one would be a mistake. When all six Ships sink, the
+game ends because each has already received Sunk upon elimination and exactly one GameOver, leaving nobody to
+receive a seventh message. That ending is visible only to the Chart, through outcome, and to the Cartographer.
+
+deadline ms is a duration rather than a timestamp, measured by the Admiralty from the point of sending, so a
+Ship never needs to read a clock.
+
+                                                         14
+GameOver is what lets a Ship thread stop. Without it, a sunk Ship would stop receiving RoundOpen and block
+forever on an inactive endpoint. Every Ship receives exactly one GameOver and nothing afterwards.
+
+A Ship notified with Sunk is out while the game runs on: it must drop its endpoints, return, and stop submitting (any
+further messages it sends are discarded).
+
+TurnToken is issued with each round and consumed upon submission, preventing honest code from acting out of turn.
+Because it cannot stop a Ship from storing and replaying an old token, the Admiralty also validates the round
+number.
+
+The action a Submit carries is one of the actions the Main document lists:
+
+#[non_exhaustive]
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum Action {
+
+      Move { to: Cell },
+      Moor { island: IslandId },
+      AskClue,
+      Bombard { target: ShipId },
+      ProposeAlliance { to: ShipId },
+      AcceptAlliance { proposer: ShipId },
+      BreakAlliance,
+      Declare,
+      Hold,
+}
+
+The events a RoundResult carries are:
+
+#[non_exhaustive]
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Event {
+
+      Fired { by: ShipId, target: ShipId },
+      Hit { target: ShipId, hull_left: u32 },
+      Missed { target: ShipId },
+      StruckRock { ship: ShipId },
+      /// `None`: sunk on a rock, so nobody inherits its Clues.
+      Sunk { ship: ShipId, by: Option<ShipId> },
+      Inherited { from: ShipId, clues: BTreeSet<Clue> },
+      Moored { island: IslandId },
+      Repaired { island: IslandId, hull: u32 },
+      Visitors { island: IslandId, visits: BTreeMap<ShipId, Vec<Round>> },
+      Answered { island: IslandId, answer: IslandResponse },
+      AllianceFormed { proposer: ShipId, accepter: ShipId },
+      /// Only from `BreakAlliance`: an alliance that ends because a Ship sank is not
+      /// announced, or everybody would learn of that sinking.
+      AllianceBroken { by: ShipId, with: ShipId },
+      Declared { ship: ShipId, cell: Cell },
+}
+
+7.2 The order of business
+
+In Simultaneous mode, each round follows six steps carried out by the Admiralty:
+
+   1. send RoundOpen to every afloat Ship with its own ShipView from the Chart;
+
+   2. collect submissions until the deadline;
+
+   3. for each submission, in the standardised order, ask the Chart to validate and immediately apply it, replying
+       Rejected on refusal;
+
+   4. call advance round (the Chart's end-of-round step);
+
+   5. send every Ship a RoundResult with its own view and inbox;
+
+                                                                            15
+   6. send the complete state to the Cartographer.
+
+Validation and application in step 3 must be strictly adjacent. Because ValidatedAction carries no round or state
+version, the type system cannot stop an Admiralty from batch-validating all six submissions before applying them
+-- which could place two Ships in the same cell, since the second move would be checked against a stale state before
+the first moved. Legality is judged at application time, so nothing may come between validate and apply.
+
+Any Ship that misses the deadline is recorded as playing Hold and is never removed for being slow: a sluggish, blocked,
+or dead thread must never halt the game for everyone else.
+
+7.3 Two modes, one Ship
+
+The Admiralty operates in one of two TurnModes:
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum TurnMode { Sequential, Simultaneous }
+
+In Sequential, a round opens for one Ship; in Simultaneous, it opens for all of them. No message sent to a Ship
+may name the mode, because scheduling belongs solely to the Admiralty. Only the Cartographer is informed
+so it can accurately display what it is rendering.
+
+This transparency works because RoundOpen never means "it is your turn" -- it only states that round R is open,
+provides the Ship's view, and sets a deadline. Whether one or all six Ships received it is invisible, keeping Ship code
+identical across modes. Four load-bearing rules preserve this interchangeability (dropping any breaks it):
+
+     no message a Ship receives carries the mode, and none may be added;
+
+     RoundOpen carries the round number and deadline without implying exclusivity;
+
+     every Submit names its round, and submissions for closed rounds are discarded;
+
+     results are per-Ship and keyed by round, so a Ship always knows which round they belong to.
+
+The two modes are not statistically identical (in Sequential, a Ship is never refused a cell taken by a rival in the same
+round), so a Ship logging rejections could infer the mode. The requirement is therefore that nothing reveals it, no
+Ship acts on a guess, and no message is designed to expose it. Finally, Sequential exists for reproducibility and clarity
+(testing and examinations), whereas Simultaneous keeps round duration bounded regardless of how many Ships stall
+(essential for six thinking players).
+
+7.4 Conflicts
+
+Simultaneous rounds allow actions that Sequential rounds do not, such as two Ships competing for the last berth or
+attacking each other at the same time.
+
+The Working Group (WG) must standardise a total, deterministic order over the submissions of a
+round, and the outcome of every class of conflict. All implementations must use the same order, or the same
+submissions will produce different games, making replays and comparisons meaningless. This order also determines
+the sequence of Sequential actions (section 7.3), so it applies to both modes.
+
+The order must use only information every implementation has. Arrival order is excluded because it depends on which
+thread the operating system wakes first, so it is not deterministic. Possible bases are the Ship identifier or, more fairly,
+a permutation derived from the seed and round number, which does not always favour low identifiers.
+
+The Working Group (WG) must resolve at least these conflicts:
+
+     two Ships moving into the same cell, which only one may occupy;
+
+     a Ship moves into a cell another Ship is leaving, and the result depends on which action happens first;
+
+     more Ships mooring than there are berths;
+
+     two Ships bombarding each other: if the first shot would sink the second, does the second shot happen?
+
+     two Ships landing a killing blow on the same target: who inherits the victim's Clues?
+
+                                                                            16
+     a Ship leaving a cell that another is firing into.
+Declarations are not listed: Declare names the Ship's own cell and cells are exclusive, so two Ships can never both
+be right in the same round.
+The killing blow is crucial: if two Ships that hunted a rival for forty rounds sink it in the same round, the conflict
+rule alone decides who inherits all the victim knew. That rule is the most consequential sentence the Working Group
+(WG) will write, in a meeting about tie-breaking.
+
+                                                                            17
+8 The Chart's interface
+
+The Chart owns no channel and sends nothing: the Admiralty calls it synchronously. This is the only interface
+between the two, so it must be agreed on like any message, which is why it is in this document.
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct ShipStanding {
+
+      pub ship: ShipId,
+      pub full_clues: u8,
+      /// None if still afloat at game end; Some(r) if sunk on round r.
+      pub sunk_round: Option<Round>,
+}
+
+#[non_exhaustive]
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Outcome {
+
+      /// A Ship declared the Treasure's cell correctly.
+      Declared {
+
+            winner: ShipId,
+            treasure: Cell,
+      },
+      /// The round limit was reached without a correct declaration.
+      RoundCap {
+            ranking: [ShipStanding; 6],
+      },
+      /// Every Ship sank before a correct declaration or the round cap.
+      AllSunk {
+            ranking: [ShipStanding; 6],
+      },
+}
+
+For RoundCap and AllSunk, ranking contains all six Ships, ordered by descending full clues, then ascending ShipId.
+The full clues count for a Ship that sank is captured as it sinks, before its Clues pass to its killer.
+
+For Declared, the correctly declaring Ship is the winner and the declared cell is included.
+
+// Rely on `thiserror' crate
+use thiserror::Error;
+
+#[non_exhaustive]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// Generator error item
+pub enum GenErrItem {
+
+      Island,
+      Cliff,
+      Rock,
+      Treasure
+}
+
+#[non_exhaustive]                                             crowded.")]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Error)]
+/// Generator error
+pub enum GenError {
+
+      /// Fails step 2
+      #[error("`archipelago_radius` <= `vision_range`.")]
+      VisionRangeTooHigh,
+      /// Fails steps 3-5 and 7
+      #[error("Cannot place `{item:?}`, the sea might be too
+      CantPlace{
+
+            item: GenErrItem
+      },
+
+                                              18
+      /// Fails step 6
+      #[error("The water is not connected by clear water alone.")]
+      WaterNotConnected,
+      /// Fails step 9
+      #[error("The Clues do not narrow the sea down to a single cell.")]
+      Unsolvable,
+}
+
+pub struct Report {
+      pub to: BTreeSet<ShipId>,
+      pub event: Event,
+
+}
+
+pub trait Chart: Sized {
+      type ValidatedAction: Debug;
+
+      fn generate(seed: Seed, params: &Params) -> Result<Self, GenError>;
+
+      /// Decide whether an action is legal. The only way to obtain a ValidatedAction.
+      fn validate(&self, ship: ShipId, action: &Action)
+
+            -> Result<Self::ValidatedAction, Rejection>;
+
+      /// Apply an already validated action. Cannot fail.
+      fn apply(&mut self, action: Self::ValidatedAction);
+
+      /// End of round: the round number advances and the Islands take their turn.
+      fn advance_round(&mut self) -> Vec<Report>;
+
+      fn learn(&mut self, to: ShipId, clues: &[Clue]);
+
+      /// What a Ship is permitted to see.
+      fn view_for(&self, ship: ShipId) -> Option<ShipView>;
+
+      /// What a spectator sees: everything.
+      fn spectator_view(&self) -> SpectatorView;
+
+      fn outcome(&self) -> Option<Outcome>;
+
+      fn is_sunken(&self, ship: ShipId) -> bool;
+
+      fn params(&self) -> Params;
+      fn map(&self) -> &impl Map;
+      fn weather_seed(&self) -> Seed;
+      fn round(&self) -> Round;
+}
+
+8.1 Why validate and apply are two functions
+
+ValidatedAction has no public constructor: only validate returns one, and apply accepts nothing else. Applying
+an unchecked action is therefore impossible, enforced by the compiler rather than by code review. A type that callers
+cannot construct is how an invariant is made unforgeable in Rust: it lives in the one function that mints the value,
+and everything downstream may assume it.
+
+apply cannot fail, as its signature says: if you want to return an error from it, the check belongs in validate.
+
+What the type does not guarantee. A ValidatedAction carries no round or state version: it was legal when
+minted, but held across another apply it may go stale (its cell filled, its target sunk). Legality is judged at application
+time, so validate and apply must be adjacent calls (section 7). The type prevents applying an unchecked action;
+keeping the check fresh is the Admiralty's job.
+
+                                                                            19
+8.2 What the Admiralty may rely on
+
+     validate never mutates and may be called speculatively: a rejected action leaves the state untouched;
+     the Events returned by advance round are the only record of what happened;
+     advance round, in this fixed order: increments the round (the wind changes), gives every Island its turn in
+
+       ascending identifier order (a moored Ship has waited one round more), then checks whether the game has ended
+       (correct declaration, round cap, or no Ship afloat). If a Ship leaves an Island before completing its wait, its
+       waiting progress is reset; mooring there again starts a new wait. Order and traversal are fixed because both
+       affect the outcome and must be identical in every implementation;
+     in its turn, an Island offers its services to every Ship moored there, in ascending identifier order. Services such
+       as repairs are automatic: a Ship needs nothing beyond mooring to receive them. The Chart caps a repair at
+       hull strength, drops the history entries it has no record of, and reports Repaired and Visitors only to that
+       Ship;
+     once an Island communicates a waiting cost and the Ship accepts it, that cost remains fixed for the ongoing
+       wait. An Island may still assign different waiting costs to different Ships and change its pricing strategy over
+       time, but only for future requests;
+     view for is pure and may be called at will;
+     there is no sinking step: a Ship sinks inside the apply that empties its hull, never at the end of a round (see the
+       Main document).
+Generation, legality and view contents are specified in the Main document.
+
+                                                                            20
+9 Messages between Ships
+
+9.1 How they travel
+
+Messages are carried from the outbox of a submission to the inbox of a result.
+
+/// What a Ship sends.
+pub struct Letter {
+
+      pub to: ShipId,
+      /// Need not be clues the sender holds. Lying is the point.
+      pub clues: Vec<Clue>,
+      pub text: String,
+}
+
+/// What a Ship receives. The Admiralty adds `from`.
+pub struct Delivered {
+
+      pub round: Round,
+      pub clues: Vec<Clue>,
+      pub text: String,
+      pub from: ShipId,
+}
+
+/// Used by the Admiralty to report inter-Ship communications
+/// to the Cartographer for observation and logging.
+pub struct Relayed {
+
+      pub round: Round,
+      pub from: ShipId,
+      pub to: ShipId,
+      pub clues: Vec<Clue>,
+      pub text: String,
+}
+
+The sender is stamped by the Admiralty and cannot be forged. A Ship chooses what it says and to whom;
+who it is comes from the endpoint the Letter arrived on. Everything else in it may be a lie.
+
+Clues travel as Clue values, because the receiver evalueates them. text is for everything else and only the Ship it is
+addressed to read it.
+
+A message sent in round R arrives with the results of round R, and can therefore be read before choosing an action
+for round R + 1. Coordination costs one round of delay.
+
+A Ship acts and speaks in the same round. The limits are 3 letters per submission, and at most 4 Clues and 256
+characters in each. Something must bound it, otherwise the logs will be too large to read.
+
+A submission that exceeds is rejected. Overrunning the cap costs a round. The Admiralty delivery is not guaran-
+teed, because there is no acknowledgement or delivery report. Also, ordering is not guaranteed.
+
+9.2 Why it is relayed and not direct
+
+A Ship is responsible for making progress without waiting indefinitely for a response. If it stalls while waiting for
+another Ship, the Admiralty may time it out; the Ship loses the round.
+
+Uncooperativeness is also a legitimate strategy here. A rival may refuse to answer a request, withhold information, or
+send a message that is deliberately unhelpful. That may prevent coordination, but it must not prevent the other Ship
+from taking its own action: a Ship that depends on being answered could otherwise be frozen simply by silence. This
+is why the relay is non-blocking: sending a letter does not wait for delivery or acknowledgement, and a Ship continues
+to play even when every rival ignores it.
+
+9.3 The two rules
+
+A message may never be a precondition for the legality of an action. The Chart decides legality from its
+       state. Every Ships agreement must be re-stated as an ordinary action to have any effect.
+
+                                                                            21
+A Ship must remain fully playable if every other Ship ignores it forever. This is tested: a Ship is run in a
+       game where no peer ever replies, and must complete it within the normal deadlines. A Ship that fails does not
+       pass integration.
+
+The second rule is the only mechanically checkable proxy for the first, which is why it is a test and not advice.
+
+9.4 What this is for
+
+Negotiations are private and what is done is public and is validated.
+
+                                                                            22
+10 The Cartographer
+
+10.1 Watching
+
+Every round, the Cartographer receives the complete, unfiltered state:
+
+AdmiraltyToCartographer::State {
+      round: Round,
+      state: SpectatorView,
+      events: Vec<Event>,
+      /// Which schedule is running. No Ship is ever told this.
+      mode: TurnMode,
+      letters: Vec<Relayed>,
+
+}
+
+SpectatorView is a separate type, not ShipView with filtering disabled, because a Ship cannot receive the complete
+game state.
+
+The Cartographer can also see all relayed messages, allowing groups to review what was said if they disagree after
+the game.
+
+10.2 Controlling                           // advance exactly one round, then pause
+
+The Cartographer may also drive the game:  // treat as Hold immediately
+                                           // full state, out of band
+CartographerToAdmiralty::
+      Pause,
+      Resume,
+      Step,
+      SetMode { mode: TurnMode },
+      SetDeadline { deadline_ms: u32 },
+      ExpireTurn { ship: ShipId },
+      Dump,
+
+Combining Step with Pause makes a game examinable one round at a time to inspect why a Ship chose its action.
+
+SetDeadline changes the deadline for future rounds but does not update the round deadline ms each Ship received
+in Welcome. The authoritative deadline is the deadline ms in RoundOpen, which is sent every round and always up
+to date. Ships must use this value rather than the one in Params, or they risk timing out if the Cartographer
+shortens the deadline during a demonstration.
+
+These commands are privileged by design. They exist only in CartographerToAdmiralty, and each Ship
+receives only its own pair of endpoints (see section 5). A Ship cannot send commands like Pause or ExpireTurn
+because attempting to do so results in a compile error. No runtime permission checks are needed.
+This is the only place where the project requires authorisation, and it is enforced by the type system rather than
+relying on the Admiralty to remember to check permissions.
+
+The Cartographer is optional. The game works perfectly well without one.
+
+                                           23
+11 Errors and hostile input
+
+11.1 Rejections
+
+A submission the Chart refuses is answered:
+Rejection is an enumeration. Here is the contractor implementation:
+
+#[derive(Debug, Clone, Copy,     PartialEq,  Eq)]
+pub enum Rejection {
+
+      NotANeighbour,
+      OutsideArchipelago,
+      CellIsLand,
+      CellOccupied,
+      AgainstTheWind,
+      NotMoored,
+      OutOfRange,
+      NotVisible,
+      AlreadyAllied {
+
+            with: ShipId,
+      },
+      NotAllied,
+      TargetHasSunk,
+      NoBerth,
+      NoSuchProposal,
+      IslandRefused,
+      MailRefused,
+      RoundError,
+}
+
+#[derive(Debug, Clone,    Copy,  PartialEq,  Eq)]
+pub enum MailRefused {
+
+      TooMuchCharacters,
+      TooMuchClues,
+      TooMuchMessages,
+}
+
+#[derive(Debug, Clone,    Copy,  PartialEq,  Eq)]
+pub enum RoundError {
+
+      WrongRound {
+            open: Round,
+
+      },
+      StaleToken,
+}
+
+IslandRefused only covers an Island refusing a Ship a berth when it plays Moor.
+
+A machine-matchable reason for Rejection is far more useful than a sentence to read. Ship and Admiralty are
+written by different authors and this could prevent errors.
+
+A rejected action leaves the state untouched, and the round proceeds as though the Ship had played Hold. The Ship
+is not removed from the game for submitting nonsense.
+
+11.2 Hostile input
+
+Every value arriving at the Admiralty was written by a competitor. Typed Rust messages prevent truncated structs
+and false length prefixes, but not invalid values.
+
+The Admiralty must not panic, abort or exit on any message, however absurd. Validate every value before
+use, including values that appear impossible. Some invalid messages will be deliberate.
+
+A misbehaving Ship may be silenced, a bad behaviour of it must never stop the game.
+
+                                                   24
+12 Logging
+
+Logs help diagnose a run. Components write structured JSON events so their fields can be searched.
+
+12.1 Levels
+
+All components use the same meaning for each level:
+
+Level  Use
+ERROR
+WARN   A fault in the component emitting the event. Correct execution should not produce it.
+INFO   A rejection, missed deadline, disconnection, or other problem that does not stop the game.
+       Game events: rounds opening or closing, sinkings, alliances, declarations, and the end of the
+DEBUG  game.
+TRACE  Protocol messages sent or received, and letters relayed by the Admiralty.
+       Internal component details.
+
+12.2 Event fields and targets
+
+Each event names its source: admiralty, chart, cartographer, or ship::<id> for ship identifiers 0 through 5. The
+optional ship field identifies the Ship involved.
+
+Events include these fields when relevant:
+
+     round, ship, and dir (send or recv) identify the round, ship, and message direction;
+     kind and msg give the message type and its contents;
+     action, other ship, cell q, cell r, rejection, reason, island, and response give searchable details.
+
+Fields that do not apply are omitted. A relayed letter records from, to, and text. Logs can contain private game
+information. The generation seed and turn mode must never be logged.
+
+12.3 Round and game summaries
+
+Events are grouped by round, including each Ship's events. When a round closes, the Admiralty writes one wide
+event with the counts accepted, rejected, missed, and sunk. This puts the round's activity in one record. At the
+end of the game, it writes a summary with the number of rounds and the same totals for the whole game.
+
+12.4 Game record
+
+Separately, the Admiralty provides a game record containing the generation seed, parameters, turn mode, and
+accepted submissions with their round numbers. It is used to replay the game (see the Main document on determinism)
+and must be available regardless of whether logging is enabled.
+
+                                                     25
+13 WG choices
+
+The choices of the Working Group (WG) that do not have a section of their own.
+
+13.1 Channel library
+
+Every component uses the channels of crossbeam-channel (https://docs.rs/crossbeam-channel/) and is written
+with threads. No asynchronous runtime is used.
+
+13.2 Conflict order
+
+Before sending the Welcome message to the Ships a single deterministic permutation on the ShipId is made to select
+the order of conflicts.
+
+After every round the permutation is cycled. eg. (not real functions)
+
+permutate(); // [3, 5, 0, 2, 1, 4]
+advance_round(); // [5, 0, 2, 1, 4, 3]
+advance_round(); // [0, 2, 1, 4, 3, 5]
+
+Immediately after a correct Treasure declaration every Action processing stops and the game ends, declaring the
+winner.
+
+13.3 Deadlines
+
+When a submission arrives the same instant it expires it is still valid and processed.
+
+If it arrives immediately after it is discarded.
+
+Before every round the Admiralty drains each Ship's receiving channel, so a late submission is discarded and never
+read in the next round.
+
+13.4 Channel capacity
+
+When a message is sent to a channel that is already full, it is discarded.
+
+13.5 Islands
+
+/// Result of a Ship's `AskClue` action, as decided by the Island.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IslandResponse {
+
+      /// Returns the island's original clue or a valid weakening of it.
+      ///
+      /// A weakening must have the same kind as the original. Every cell
+      /// that satisfies the original must also satisfy the returned clue.
+      Respond(Clue),
+      /// The island refused to give the clue to the requesting ship due to the island's policies.
+      Refused,
+      /// The requesting ship has to wait at least n rounds before receiving a version of the clue.
+      Wait(u32),
+      /// The requesting ship has already received the full strength clue.
+      NothingMore,
+}
+
+/// How an Island answers to a moor request.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MoorResponse {
+
+      /// The island approved the ship's mooring request.
+      Accepted,
+      /// The island rejects the request due to its policies.
+      Refused,
+      /// The island rejects the request due to full berth.
+
+                                                                            26
+      NoBerth,
+}
+
+/// Marker for the payload carried by [`OptionalServiceResponse::Accepted`].
+pub trait OptionalServiceData {}
+
+impl OptionalServiceData for BTreeMap<ShipId, Vec<Round>> {}
+impl OptionalServiceData for u32 {}
+
+/// How an Island answers a request for one of its optional services.
+///
+/// The payload type `T` depends on the service: hull
+/// points for repairs, a mooring history for `ask_history`.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OptionalServiceResponse<T: OptionalServiceData> {
+
+      /// The Island does not offer this service at all.
+      NotImplemented,
+      /// The Island provides the service, with the given payload.
+      Accepted(T),
+      /// The Island offers the service but declines this request,
+      /// according to its own policies.
+      Refused,
+}
+
+/// Answer of [`Island::repair_hull`]: the payload is the hull points granted.
+pub type RepairHullResponse = OptionalServiceResponse<u32>;
+
+/// Answer of [`Island::ask_history`]: the payload is the disclosed history.
+pub type HistoryResponse = OptionalServiceResponse<BTreeMap<ShipId, Vec<Round>>>;
+
+/// Data supplied by the Chart when constructing a concrete Island.        world.
+#[derive(Debug, Clone, Copy)]
+pub struct IslandInit {
+
+      /// The Island's original true Clue, generated by the Chart.
+      pub clue: Clue,
+      /// Deterministic seed supplied by the Chart for the Island's PRNG.
+      pub seed: Seed,
+      /// Game configuration; the same configuration used to generate the
+      pub params: Params,
+}
+
+pub trait Island {
+      /// Creates an Island from data supplied by the Chart.
+      fn new(init: IslandInit) -> Self
+      where
+            Self: Sized;
+
+/// After a successful mooring, the Chart automatically calls
+/// [`Island::repair_hull`] and [`Island::ask_history`] for `ship`.
+fn moor(&mut self, ship: ShipId);
+
+/// Checks whether this Island would accept `ship` for mooring.
+fn can_moor(&self, ship: ShipId) -> MoorResponse; // read-only method
+
+/// Reports whether `ship` is currently registered as moored at this Island.
+fn is_moored(&self, ship: ShipId) -> bool;
+
+/// Releases the berth occupied by `ship`.
+fn leave_berth(&mut self, ship: ShipId);
+
+                                            27
+      /// Handles a Clue request from `ship` according to the Island's policy.
+      fn ask_clue(&mut self, ship: ShipId) -> IslandResponse;
+
+      /// Returns the number of rounds `ship` must still wait under
+      /// the Island's current clue-delivery policy.
+      ///
+      /// - `Some(n)` indicates that `n` additional rounds of waiting are required.
+      /// - `Some(0)` indicates that no further waiting is required under the current arrangement.
+      /// - `None` indicates that no waiting period is currently defined for the requesting Ship.
+      fn remaining_wait(&self, ship: ShipId) -> Option<u32>;
+
+      /// Indicates whether the Island has a Clue improvement left for `ship`.
+      ///
+      /// This must be `false` once the Ship has received this Island's original, full-strength Clue.
+      /// Receiving only a weakened Clue does not, by itself, exhaust the Island's offer to that Ship.
+      fn has_more_to_offer(&self, ship: ShipId) -> bool;
+
+      /// Notifies the Island that the Chart has advanced to `round`.
+      /// The Chart owns the global round number.
+      fn round_advance(&mut self, round: Round);
+
+      /// Offers this Island's optional hull-repair service to `ship`.
+      ///
+      /// The Chart calls this method while applying an accepted `Moor` action,
+      /// right after [`Island::moor`] registered `ship`. It is never called for a
+      /// Ship whose mooring was refused.
+      fn repair_hull(&mut self, ship: ShipId) -> RepairHullResponse;
+
+      /// Returns the mooring history this Island chooses to disclose to `requester`.
+      ///
+      /// The Chart calls this method while applying an accepted `Moor` action by
+      /// `requester`, after [`Island::moor`]. It is never called for a Ship whose
+      /// mooring was refused.
+      fn ask_history(&mut self, requester: ShipId) -> HistoryResponse;
+}
+
+13.6 ShipView & SpectatorView
+
+This subsection will describe part of view's contractor material.
+
+At the start of each round every ship receives a ShipView that should contain whatever a ship needs to compute its
+round and to take decisions. In the upcoming code, ShipInfo stands for dyn KeyedSource<Key = ShipId, Value =
+Option<T>> and is used to store the ships' positions both in ShipView and SpectatorView, and also in SpectatorView
+to store the ships' views. KeyedSource won't be covered here since there is a documentation for it in views' common
+code directory, but essentially is a trait that enables to abstract on the structure implementation in which data are
+stored ensuring that every team can use their preferred deterministic data structure. It lets you index by ShipId and
+IslandId and it can be used in different part of the project to store structured data about ships or islands. Chart,
+ships and cartographer are just some examples of where it could become useful.
+
+                                                                            28
+#[derive(Debug)]
+pub struct SpectatorView {
+
+      pub ship_position: Box<ShipInfo<Cell>>,
+      pub ship_views: Box<ShipInfo<ShipView>>,
+      pub events: Vec<Report>,
+}
+#[derive(Debug)]
+pub struct ShipView {
+      pub ship_position: Box<ShipInfo<Cell>>,
+      /// Updated operational state of the ship after the round.
+      pub ship_status: ShipStatus,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ShipStatus {
+      /// An afloat ship sending actions is considered.
+      Afloat {
+
+            position: Cell,
+            hull: u32,
+            moored: bool,
+            ally: Option<ShipId>,
+            owned_clues: BTreeSet<Clue>,
+      },
+      /// A sunk ship sending actions is not considered.
+      Sunk {
+            sunk_round: Round,
+            full_strength_clues_at_sinking: usize,
+      },
+}
+
+                                                                            29
+
