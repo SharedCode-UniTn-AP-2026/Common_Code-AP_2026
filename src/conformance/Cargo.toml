@@ -18,3 +18,4 @@ thiserror = "2.0.21"
 rand = "0.10.4"
 
 [features]
+test-utils = []
