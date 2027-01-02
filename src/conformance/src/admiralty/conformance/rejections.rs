@@ -4,14 +4,16 @@ use super::helpers::{HOSTILE, MODES, fail};
 use crate::admiralty::Admiralty;
 use messages::harness_prelude::{Action, AdmiraltyToShip, EndReason};
 use shared::{Params, Round, ShipId};
-use views::Rejection;
+use views::{MailRefused, Rejection, RoundError};
 
 /// The rejection each `HOSTILE` Ship must get in `round`.
 fn expected(ship: ShipId, round: Round) -> Option<Rejection> {
     match ship.0 {
         0 => Some(Rejection::NotANeighbour),
-        1 if round > 1 => Some(Rejection::RoundError),
-        2..=4 => Some(Rejection::MailRefused),
+        1 if round > 1 => Some(Rejection::RoundError(RoundError::StaleToken)),
+        2 => Some(Rejection::MailRefused(MailRefused::TooMuchMessages)),
+        3 => Some(Rejection::MailRefused(MailRefused::TooMuchClues)),
+        4 => Some(Rejection::MailRefused(MailRefused::TooMuchCharacters)),
         _ => None,
     }
 }
@@ -20,9 +22,9 @@ fn expected(ship: ShipId, round: Round) -> Option<Rejection> {
 /// `Hold` with no letters, and does not stop the game (**Protocol 9.1, 11.1, 11.2**):
 ///
 /// - an action the Chart refuses carries the Chart's `Rejection`;
-/// - a replayed token from an earlier round carries `Rejection::RoundError`;
+/// - a replayed token from an earlier round carries `RoundError::StaleToken`;
 /// - more than `MAX_LETTERS` letters, `MAX_CLUES` Clues or `MAX_CHARACTERS` characters carries
-///   `Rejection::MailRefused`.
+///   `MailRefused::TooMuchMessages`, `TooMuchClues` or `TooMuchCharacters`.
 ///
 /// Wrong-round submissions are not checked: the messages crate discards them before the Admiralty
 /// sees them (Protocol 7.3), although Protocol 11.1 lists `RoundError::WrongRound`.

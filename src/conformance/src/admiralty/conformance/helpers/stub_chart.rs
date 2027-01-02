@@ -112,8 +112,7 @@ impl StubChart {
 impl Chart for StubChart {
     type ValidatedAction = StubAction;
 
-    #[cfg(feature = "concrete_map")]
-    type ChartMap = DefaultMap;
+    type GameMap = DefaultMap;
 
     fn generate(seed: Seed, params: &Params) -> Result<Self, GenError> {
         // shortcut: no GenError variant fits "radius too large"; the suite's Params checks keep
@@ -212,13 +211,8 @@ impl Chart for StubChart {
         self.params
     }
 
-    fn map(&self) -> &impl Map {
+    fn map(&self) -> &Self::GameMap {
         &self.map
-    }
-
-    #[cfg(feature = "concrete_map")]
-    fn concrete_map(&self) -> DefaultMap {
-        self.map.clone()
     }
 
     fn weather_seed(&self) -> Seed {

@@ -1,6 +1,6 @@
 [package]
 name = "ap-2026-common-code-conformance"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 [lib]
@@ -18,4 +18,4 @@ thiserror = "2.0.21"
 rand = "0.10.4"
 
 [features]
-concrete_map = []
+test-utils = []

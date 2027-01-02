@@ -11,7 +11,7 @@ use messages::harness_prelude::{
 use rand::RngExt;
 use shared::{Params, Round, Seed, ShipId, TurnMode, TurnToken};
 use std::thread;
-use views::Rejection;
+use views::{Rejection, RoundError};
 
 /// One rule the reference Admiralty can be told to break.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -214,10 +214,15 @@ impl<C: Chart> Game<C> {
                 self.fault != Some(Fault::PanicOnBadToken),
                 "fault: panic on a bad token"
             );
-            return (Action::Hold, Vec::new(), Some(Rejection::RoundError));
+            let reason = if sent_round == round {
+                RoundError::StaleToken
+            } else {
+                RoundError::WrongRound { open: round }
+            };
+            return (Action::Hold, Vec::new(), Some(Rejection::RoundError(reason)));
         }
-        if mail.is_err() {
-            return (Action::Hold, Vec::new(), Some(Rejection::MailRefused));
+        if let Err(reason) = mail {
+            return (Action::Hold, Vec::new(), Some(Rejection::MailRefused(reason)));
         }
         match self.chart.validate(ship, &action) {
             Ok(_) => (action, outbox, None),
