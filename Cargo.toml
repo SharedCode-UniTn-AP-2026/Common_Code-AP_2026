@@ -43,4 +43,3 @@ islandtrait = { package = "ap-2026-common-code-islandtrait", path = "src/islandt
 logging = { package = "ap-2026-common-code-logging", path = "src/logging" }
 
 [features]
-concrete_map = ["conformance/concrete_map"]
