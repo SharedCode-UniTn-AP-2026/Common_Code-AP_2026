@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "ap-2026-common-code-conformance"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ap-2026-common-code-clues",
  "ap-2026-common-code-geometry",

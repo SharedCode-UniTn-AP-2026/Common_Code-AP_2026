@@ -12,8 +12,7 @@ pub trait Chart: Sized {
     type ValidatedAction: Debug;
 
     /// A concrete [`Map`] type used by the [`Chart`]
-    #[cfg(feature = "concrete_map")]
-    type ChartMap: Map;
+    type GameMap: Map + Clone + PartialEq + Send;
 
     /// Generate the archipelago, returns a [`GenError`] if some step fails
     ///
@@ -48,13 +47,7 @@ pub trait Chart: Sized {
     fn params(&self) -> Params;
 
     /// The [`Chart`] [`Map`]
-    fn map(&self) -> &impl Map;
-
-    /// Returns a concrete [`Map`] type.
-    ///
-    /// This method and [`Chart::ChartMap`] are opt-in behind the feature flag "concrete_map"
-    #[cfg(feature = "concrete_map")]
-    fn concrete_map(&self) -> Self::ChartMap;
+    fn map(&self) -> &Self::GameMap;
 
     /// The weather [`Seed`]
     fn weather_seed(&self) -> Seed;
