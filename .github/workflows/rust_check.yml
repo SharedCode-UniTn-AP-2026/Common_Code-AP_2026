@@ -37,4 +37,4 @@ jobs:
               uses: Swatinem/rust-cache@v2
 
             - name: Run cargo test across workspace
-              run: cargo test --workspace --all-targets --verbose
+              run: cargo test --workspace --all-targets --verbose --features test-utils
